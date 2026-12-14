@@ -1,7 +1,7 @@
 {
   "id": "mickael.soldats",
   "name": "Soldats réalistes",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Soldats articulés (bassin, buste, tête, épaules, coudes, mains, genoux, pieds) avec animations réalistes : marche, course, visée, recul, rechargement, choc et chute avec arme lâchée. Actif sur les soldats proches de la caméra. Nécessite « Autoriser le code ».",
   "author": "Mickael",
   "script": "lanceur.js"
