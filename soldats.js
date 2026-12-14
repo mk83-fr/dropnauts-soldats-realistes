@@ -4,7 +4,7 @@
 // arme lâchée qui tombe au sol. Le comportement des soldats (déplacements, tirs, collisions) reste celui du jeu.
 import { construireSoldat, PALETTE, DIM } from "./soldat.js?v=1.0.0";
 
-const VERSION = "1.0.2";
+const VERSION = "1.0.3";
 const REGLAGES = { distance: 42, maximum: 40, intervalle: 0.3 };
 const PALETTE_ENNEMI = { ...PALETTE, treillis: 0x4a4a44, treillisSombre: 0x37372f, gilet: 0x2e2e2a, poche: 0x3a3a34, casque: 0x34342e, sangle: 0x26241f, gants: 0x1f1e1b };
 const typeArme = (u) => { const w = String(u.weapon || u.weaponKey || u.role || ""); return /mg|lmg|gpmg|gunner/i.test(w) || u.role === "gunner" ? "mg" : /marks|snip|dmr|recon/i.test(w) || u.role === "recon" ? "marksman" : "rifle"; };
@@ -56,15 +56,13 @@ export default function setup() {
   // choix des soldats à animer : les plus proches de la caméra
   function choisir(g) {
     if (!cam) return;
-    // point visé par la caméra au sol, et rayon qui grandit avec la hauteur de la caméra
-    const cp = cam.position, m = cam.matrixWorld.elements, dx = -m[8], dy = -m[9], dz = -m[10], liste = [];
-    let sol = 0, n = 0; for (const u of g.units || []) if (u?.mesh?.parent) { sol += u.mesh.position.y; if (++n > 20) break; } sol = n ? sol / n : 0;
-    const h = Math.max(1, cp.y - sol), t = dy < -0.05 ? h / -dy : 30, tx = cp.x + dx * t, tz = cp.z + dz * t;
-    const rayon = Math.max(REGLAGES.distance * 0.6, h * 1.1);
+    // soldats visibles à l'écran (projection par la caméra du jeu), les plus proches d'abord
+    cam.updateMatrixWorld?.(); const cp = cam.position, liste = [];
     for (const u of g.units || []) {
       if (!humain(u) || !u.mesh.visible || !u.mesh.parent) continue;
-      const p = u.mesh.position, d = Math.hypot(p.x - tx, p.z - tz);
-      if (d < rayon) liste.push([d, u]);
+      const v = u.mesh.position.clone().project(cam);
+      if (v.z > 1 || Math.abs(v.x) > 1.15 || Math.abs(v.y) > 1.15) continue;
+      liste.push([u.mesh.position.distanceTo(cp), u]);
     }
     liste.sort((a, b) => a[0] - b[0]);
     const voulus = new Set(liste.slice(0, REGLAGES.maximum).map((x) => x[1]));
