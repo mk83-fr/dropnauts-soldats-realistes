@@ -2,15 +2,15 @@
 // Soldats et Dropnauts : corps articulé complet. Colons et civils : leur corps, leurs vêtements et leurs outils restent
 // ceux du jeu, avec des jambes articulées (genoux, pieds) et une vraie démarche.
 // Le comportement (déplacements, tirs, collisions) reste celui du jeu.
-import { geometriesColon, squelette, poserHaut, PALETTE, DIM } from "./soldat.js?v=1.5.0";
-import { nouvelleDemarche, avancer, poserJambes, resoudre, doux, lerp } from "./demarche.js?v=1.5.0";
-import { UNIFORMES, fiche, idTenue, TAILLE, motif, paletteDe, tenueDe } from "./tenues.js?v=1.5.0";
-import { poidsPort, deplacement } from "./port.js?v=1.5.0";
-import { morceaux, fabriquer, estPeau, TEINTES, orienterMain, prise } from "./realiste.js?v=1.5.0";
-import { installer } from "./vestiaire.js?v=1.5.0";
-import { mat, mul, segment, elan, TOURNE } from "./membres.js?v=1.5.0";
+import { geometriesColon, squelette, poserHaut, PALETTE, DIM } from "./soldat.js?v=1.5.1";
+import { nouvelleDemarche, avancer, poserJambes, resoudre, doux, lerp } from "./demarche.js?v=1.5.1";
+import { UNIFORMES, fiche, idTenue, TAILLE, motif, paletteDe, tenueDe } from "./tenues.js?v=1.5.1";
+import { poidsPort, deplacement } from "./port.js?v=1.5.1";
+import { morceaux, fabriquer, estPeau, TEINTES, orienterMain, prise } from "./realiste.js?v=1.5.1";
+import { installer } from "./vestiaire.js?v=1.5.1";
+import { mat, mul, segment, elan, TOURNE } from "./membres.js?v=1.5.1";
 
-const VERSION = "1.5.0";
+const VERSION = "1.5.1";
 // niveaux de détail : nombre de soldats au plus par niveau, et taille à l'écran (pixels par mètre) à partir de laquelle ils servent
 const REGLAGES = { niveaux: [{ max: 6, pixels: 95 }, { max: 18, pixels: 42 }, { max: 48, pixels: 0 }], soldats: 48, colons: 160, garde: 2.5 };
 const PALETTE_ENNEMI = { ...PALETTE, treillis: 0x4a4a44, treillisSombre: 0x37372f, gilet: 0x2e2e2a, poche: 0x3a3a34, casque: 0x34342e, sangle: 0x26241f, gants: 0x1f1e1b };

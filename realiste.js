@@ -1,8 +1,8 @@
 // Soldat réaliste : pièces sculptées (modele.js) habillées aux couleurs de la tenue, en trois niveaux de détail.
 // Repère des pièces : celui du squelette de soldat.js (x = avant, y = haut, z = côté droit).
-import { MODELE } from "./modele.js?v=1.5.0";
-import { TAILLE, BANDE, COIFFES, UNIFORMES, fiche, idTenue, pieceTenue, densite } from "./tenues.js?v=1.5.0";
-import { PALETTE, geometrie } from "./soldat.js?v=1.5.0";
+import { MODELE } from "./modele.js?v=1.5.1";
+import { TAILLE, BANDE, COIFFES, UNIFORMES, fiche, idTenue, pieceTenue, densite } from "./tenues.js?v=1.5.1";
+import { PALETTE, geometrie } from "./soldat.js?v=1.5.1";
 
 const lin = (v) => Math.pow(v / 255, 2.2), LIN = Float32Array.from({ length: 256 }, (_, i) => lin(i)), rgb = (h) => [LIN[(h >> 16) & 255], LIN[(h >> 8) & 255], LIN[h & 255]];
 const octets = (s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < u.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };

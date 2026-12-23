@@ -1,7 +1,7 @@
 // Le Vestiaire : un bâtiment (un seul par site) ; un clic dessus ouvre le menu qui habille les soldats, type par type.
-import { squelette, poserHaut, PALETTE, DIM } from "./soldat.js?v=1.5.0";
-import { UNIFORMES, CAMOS, fiche, idTenue, EMPLACEMENTS, ROLES, permis, choixPour, valider, TAILLE, BANDE, motif, paletteDe } from "./tenues.js?v=1.5.0";
-import { morceaux, fabriquer } from "./realiste.js?v=1.5.0";
+import { squelette, poserHaut, PALETTE, DIM } from "./soldat.js?v=1.5.1";
+import { UNIFORMES, CAMOS, fiche, idTenue, EMPLACEMENTS, ROLES, permis, choixPour, valider, TAILLE, BANDE, motif, paletteDe } from "./tenues.js?v=1.5.1";
+import { morceaux, fabriquer } from "./realiste.js?v=1.5.1";
 
 export const KIND = "mickael.soldats:vestiaire";
 const CLE = "soldatsRealistes.tenues";
@@ -47,7 +47,8 @@ function recette() {
   for (const q of p) for (const k of ["w", "h", "d", "r", "x", "y", "z"]) if (q[k]) q[k] = +(q[k] * 1.2).toFixed(3);
   const camo = (fond, l) => ({ color: fond, fx: [["fill", fond], ...l.flatMap(([hex, n, g]) => Array.from({ length: n }, (_, i) => { const a = Math.abs(Math.sin(i * 12.9 + g) * 43758.5) % 1, e = Math.abs(Math.sin(i * 78.2 + g) * 12543.1) % 1; return ["rect", Math.round(a * 230) - 20, Math.round(e * 236) - 10, 30 + Math.round(e * 60), 12 + Math.round(a * 22), hex]; })), ["mottle", 0.1], ["grime", 0.25, 0.2]], mat: "cloth" });
   const peint = (color, fx = []) => ({ color, fx: [["fill", color], ["mottle", 0.12], ...fx, ["edges", 8, 0.35], ["grime", 0.35, 0.3]], mat: "painted" });
-  return { id: KIND, parts: p, tiles: {
+  // taille exacte du modèle : sans elle, le jeu le ramène à 2 m
+  return { id: KIND, bbox: [4.93, 4, 8.06], parts: p, tiles: {
     dalle: peint(0x6a6c68, [["panels", 2, 3, "rgba(0,0,0,0.35)", 3]]), tole: peint(0x5e6850, [["panels", 14, 1, "rgba(0,0,0,0.3)", 5], ["rust", 0.12, 0x6e3e26, 20]]), toit: peint(0x4c5444, [["panels", 10, 1, "rgba(0,0,0,0.35)", 5]]), cadre: { ...peint(0x30353a), mat: "metal" },
     bois: { ...peint(0x7d6646, [["panels", 1, 6, "rgba(40,25,10,0.45)", 2]]), mat: "cloth" }, casier: peint(0x5b6c73), noir: peint(0x202326), gilet: { ...peint(0x7c6d4e), mat: "cloth" },
     miroir: { color: 0x9fb4bb, fx: [["fill", 0x9fb4bb], ["rect", 40, 0, 50, 256, "rgba(255,255,255,0.25)"]], mat: "glass" },

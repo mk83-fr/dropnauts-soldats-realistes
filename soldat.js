@@ -2,7 +2,7 @@
 // Les jambes viennent de demarche.js ; les mains suivent celles du jeu (arme, rechargement, grenade, pioche, caisse…).
 // Indépendant de la version de Three.js : les classes sont récupérées sur les objets du jeu.
 import * as F from "./formes.js?v=1.0.0";
-import { BANDE, TAILLE } from "./tenues.js?v=1.5.0";
+import { BANDE, TAILLE } from "./tenues.js?v=1.5.1";
 
 // ---------------------------------------------------------------- couleurs (sRGB → linéaire, comme le jeu)
 const lin = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map((v) => Math.pow(v / 255, 2.2));
