@@ -1,141 +1,277 @@
 // Soldats réalistes — Dropnauts
-// Remplace le dessin des soldats proches de la caméra par un soldat articulé (bassin, buste, tête, bras, coudes, mains,
-// cuisses, genoux, pieds) avec des animations procédurales : marche, course, visée, recul, rechargement, choc et chute,
-// arme lâchée qui tombe au sol. Le comportement des soldats (déplacements, tirs, collisions) reste celui du jeu.
-import { construireSoldat, PALETTE, DIM } from "./soldat.js?v=1.0.0";
+// Soldats et Dropnauts : corps articulé complet. Colons et civils : leur corps, leurs vêtements et leurs outils restent
+// ceux du jeu, avec des jambes articulées (genoux, pieds) et une vraie démarche.
+// Le comportement (déplacements, tirs, collisions) reste celui du jeu.
+import { geometries, geometriesColon, squelette, poserHaut, PALETTE, DIM } from "./soldat.js?v=1.1.0";
+import { nouvelleDemarche, avancer, poserJambes, resoudre, doux, lerp } from "./demarche.js?v=1.1.0";
+import { mat, mul, segment, elan, TOURNE } from "./membres.js?v=1.1.0";
 
-const VERSION = "1.0.5";
-const REGLAGES = { distance: 42, maximum: 40, intervalle: 0.3 };
+const VERSION = "1.1.0";
+const REGLAGES = { soldats: 48, colons: 160, garde: 2.5 };
 const PALETTE_ENNEMI = { ...PALETTE, treillis: 0x4a4a44, treillisSombre: 0x37372f, gilet: 0x2e2e2a, poche: 0x3a3a34, casque: 0x34342e, sangle: 0x26241f, gants: 0x1f1e1b };
-const typeArme = (u) => { const w = String(u.weapon || u.weaponKey || u.role || ""); return /mg|lmg|gpmg|gunner/i.test(w) || u.role === "gunner" ? "mg" : /marks|snip|dmr|recon/i.test(w) || u.role === "recon" ? "marksman" : "rifle"; };
+const JEUX = { ami: PALETTE, ennemi: PALETTE_ENNEMI };
 
 export default function setup() {
-  const etat = window.__soldatsRealistes = { version: VERSION, actifs: 0, erreurs: [], pret: false };
-  let C = null, scene = null, cam = null, dernier = 0, horloge = 0;
-  const rigs = new Map();   // unité → { S, os, caches, plus... }
+  const etat = (window.__soldatsRealistes = { version: VERSION, actifs: 0, colons: 0, prises: 0, erreurs: [], pret: false, actif: true });
+  const noter = (err) => { if (etat.erreurs.length < 20) etat.erreurs.push(String(err?.stack || err).slice(0, 300)); };
+  let C = null, scene = null, lots = null, image = 0, tJeu = null, dt = 0, tReel = 0;
+  const suivis = new Map();   // unité → suivi
+  etat.suivis = suivis;
 
-  // classes Three.js et matériau récupérés sur les objets du jeu
-  function preparer(g) {
-    const u = (g.units || []).find((x) => x && x.body && x.body.upper && x.body.legL && !x.isVehicle);
+  // ------------------------------------------------------------ accès au moteur du jeu
+  // Le jeu dessine à part les bras (ArmRig) et les armes en main (HandWeapons), en plus du corps.
+  function trouverBras(g) {
+    const s = window.__sys; let r = s?.combat?.arms || s?.get?.("combat")?.arms;
+    if (!r?.poseOne) for (const u of g.units || []) { const p = u?._bp?.pool?.rig; if (p?.poseOne) { r = p; break; } }
+    return r?.poseOne && r.im && r.fm ? r : null;
+  }
+  function preparer(g, bras) {
+    if (C && C.bras === bras && scene === g.scene) return true;
+    const u = (g.units || []).find((x) => x?.body?.upper && x.body.legL && !x.isVehicle);
     if (!u) return false;
-    let ref = null; u.body.g.traverse((o) => { if (!ref && o.isMesh && o.geometry?.attributes?.position) ref = o; });
-    // le jeu utilise surtout des matériaux Lambert : on prend la même famille (Standard, sinon Lambert, sinon Phong)
-    const types = ["MeshStandardMaterial", "MeshLambertMaterial", "MeshPhongMaterial"], trouves = {};
-    g.scene.traverse((o) => { const m = o.isMesh && o.material && !Array.isArray(o.material) ? o.material : null; if (m && types.includes(m.type) && !trouves[m.type]) trouves[m.type] = m; });
-    const std = trouves.MeshStandardMaterial || trouves.MeshLambertMaterial || trouves.MeshPhongMaterial;
-    if (!ref || !std) return false;
-    const materiau = new std.constructor({ vertexColors: true });
-    if (std.type === "MeshStandardMaterial") { materiau.roughness = 0.85; materiau.metalness = 0.02; }
-    C = { Group: u.body.upper.constructor, Mesh: ref.constructor, Geometry: ref.geometry.constructor, Attribute: ref.geometry.attributes.position.constructor, materiau };
+    lacherTout(); viderLots(); scene = g.scene;
+    const geo = bras.im.geometry;
+    C = { bras, Group: u.body.upper.constructor, Lot: bras.im.constructor, Geometry: Object.getPrototypeOf(geo.constructor.prototype)?.isBufferGeometry ? Object.getPrototypeOf(geo.constructor) : geo.constructor, Attribute: geo.attributes.position.constructor, materiau: bras.im.material };
+    lots = { ami: null, ennemi: null, colon: null };
+    brancherBras(bras);
     etat.pret = true;
     return true;
   }
-  const humain = (u) => u && u.weapon !== "unarmed" && u.body && u.body.legL && u.body.upper && !u.isVehicle && u.role !== "civilian" && !u.civilian && !u._zm && !u._zTenueMesh && u.mesh;
-
-  function installer(u) {
-    const b = u.body, hostile = u.side !== "friendly";
-    const R = construireSoldat(C, hostile ? PALETTE_ENNEMI : PALETTE, typeArme(u));
-    const os = R.os, rot = -Math.PI / 2;
-    os.haut.rotation.y = rot; os.hancheG.rotation.y = rot; os.hancheD.rotation.y = rot;
-    os.hancheG.position.set(0, 0, 0); os.hancheD.position.set(0, 0, 0);
-    // le jeu recalcule à chaque image le calque de tout ce qui est rangé dans le corps du soldat (dessin par lots) :
-    // nos pièces restent donc dans la scène, dans des porteurs qui recopient la position des groupes du jeu
-    const porteurs = [[b.upper, os.haut], [b.legL, os.hancheG], [b.legR, os.hancheD]].map(([src, piece]) => {
-      const h = new C.Group(); h.matrixAutoUpdate = false; h.add(piece); scene.add(h); return { src, h };
-    });
-    const nous = new Set(); for (const o of [os.haut, os.hancheG, os.hancheD]) o.traverse((x) => nous.add(x));
-    const r = { R, os, body: b, nous, porteurs, vit: 0, px: u.mesh.position.x, pz: u.mesh.position.z, rlStart: 0, rlDur: 0, mort: 0, armeLibre: null };
-    rigs.set(u, r);
-    return r;
-  }
-  function cacherJeu(r, cacher) {
-    for (const grp of [r.body.upper, r.body.legL, r.body.legR]) for (const c of grp.children) if (!r.nous.has(c) && c.isMesh) c.visible = !cacher;
-    for (const p of r.porteurs) p.h.visible = cacher;
-  }
-  function retirer(u, r) {
-    try { cacherJeu(r, false); for (const p of r.porteurs) p.h.parent?.remove(p.h); r.armeLibre?.a.parent?.remove(r.armeLibre.a); } catch (_) {}
-    rigs.delete(u);
-  }
-
-  // choix des soldats à animer : les plus proches de la caméra
-  function choisir(g) {
-    if (!cam) return;
-    // soldats visibles à l'écran (projection par la caméra du jeu), les plus proches d'abord
-    cam.updateMatrixWorld?.(); const cp = cam.position, liste = [];
-    for (const u of g.units || []) {
-      if (!humain(u) || !u.mesh.visible || !u.mesh.parent) continue;
-      const v = u.mesh.position.clone().project(cam);
-      if (v.z > 1 || Math.abs(v.x) > 1.15 || Math.abs(v.y) > 1.15) continue;
-      liste.push([u.mesh.position.distanceTo(cp), u]);
-    }
-    liste.sort((a, b) => a[0] - b[0]);
-    const voulus = new Set(liste.slice(0, REGLAGES.maximum).map((x) => x[1]));
-    for (const [u, r] of rigs) if (!voulus.has(u) || r.body !== u.body) retirer(u, r);
-    for (const u of voulus) if (!rigs.has(u)) { try { installer(u); } catch (err) { etat.erreurs.push(String(err?.message || err)); voulus.delete(u); } }
-    etat.actifs = rigs.size;
-  }
-
-  // animation d'un soldat à partir de l'état du jeu
-  function animer(u, r, dt, now) {
-    const b = u.body, p = u.mesh.position;
-    if (r.body !== b) return;
-    cacherJeu(r, true);
-    const v = Math.hypot(p.x - r.px, p.z - r.pz) / Math.max(1e-3, dt); r.px = p.x; r.pz = p.z;
-    r.vit += (Math.min(8, v) - r.vit) * Math.min(1, dt * 6);
-    const tir = u.target || (now - (u.lastShot || -1e9)) < 1500;
-    r.visee = (r.visee ?? 0) + ((tir ? 1 : 0) - (r.visee ?? 0)) * Math.min(1, dt * 5);
-    const recul = typeof u.anim?.recoil === "number" ? Math.min(1, u.anim.recoil) : Math.max(0, 1 - (now - (u.lastShot || -1e9)) / 90);
-    // rechargement : progression d'après le temps restant
-    let rl = -1;
-    if (u.reloading > 0) { if (!r.rlDur || u.reloading > r.rlRest + 1e-3) { r.rlDur = u.reloading; } r.rlRest = u.reloading; rl = 1 - u.reloading / Math.max(1e-3, r.rlDur); } else { r.rlDur = 0; r.rlRest = 0; }
-    // chute
-    const mort = u.dead || u.downed;
-    if (mort) r.mort = Math.min(1, r.mort + dt / 1.4); else r.mort = 0;
-    const e = { cuisseG: -b.legL.rotation.x, cuisseD: -b.legR.rotation.x, vitesse: r.vit, visee: r.visee, recul, recharge: rl, accroupi: 0, t: horloge,
-      chute: r.mort, coteChute: 1, jambesHeritees: true, armeLibre: !!r.armeLibre };
-    r.R.poser(e);
-    // recopie la position des groupes du jeu (déjà calculée pour cette image)
-    let vu = true; for (let o = u.mesh; o; o = o.parent) if (!o.visible) { vu = false; break; }
-    for (const pt of r.porteurs) { pt.h.visible = vu; if (pt.h.parent !== scene) scene.add(pt.h); pt.src.updateWorldMatrix(true, false); pt.h.matrix.copy(pt.src.matrixWorld); pt.h.updateMatrixWorld(true); }
-    // arme lâchée à la mort : elle tombe au sol à côté du soldat
-    if (r.mort > 0.1 && !r.armeLibre && scene) {
-      const a = r.os.arme; u.mesh.updateMatrixWorld(true); scene.attach(a);
-      const ang = Math.random() * 6.28; r.armeLibre = { a, vy: 0.8, vx: Math.cos(ang) * 0.6, vz: Math.sin(ang) * 0.6, w: 4, sol: p.y + 0.04 };
-    }
-    const L = r.armeLibre;
-    if (L && L.vy !== null) {
-      L.vy -= 9.8 * dt; L.a.position.y += L.vy * dt; L.a.position.x += L.vx * dt; L.a.position.z += L.vz * dt; L.a.rotation.z += L.w * dt;
-      if (L.a.position.y < L.sol) { L.a.position.y = L.sol; L.vy = Math.abs(L.vy) * 0.3; L.vx *= 0.4; L.vz *= 0.4; L.w *= 0.3; if (L.vy < 0.35) { L.vy = null; L.a.rotation.x = 0; } }
-    }
-    if (!mort && L) { L.a.parent?.remove(L.a); r.os.poitrine.add(L.a); r.armeLibre = null; }   // relevé par un infirmier
-  }
-
-  function maj(camera) {
-    const g = window.__game; if (!g || !g.scene) return;
-    cam = camera || cam; scene = g.scene;
-    if (!C) { const t = performance.now(); if (t - (maj.essai || 0) < 2000) return; maj.essai = t; if (!preparer(g)) return; }
-    const now = performance.now(), dt = Math.min(0.1, (now - (dernier || now)) / 1000); dernier = now; horloge += dt;
-    choisir.t = (choisir.t || 0) + dt;
-    if (choisir.t > REGLAGES.intervalle) { choisir.t = 0; choisir(g); }
-    const tps = (typeof g.time === "number" ? g.time : now);
-    for (const [u, r] of rigs) { try { if (!u.mesh.parent) { retirer(u, r); continue; } animer(u, r, dt, tps > 1e3 ? tps : now); } catch (err) { if (etat.erreurs.length < 20) etat.erreurs.push(String(err?.message || err)); retirer(u, r); } }
-  }
-
-  // branchement : juste avant chaque rendu de la scène du jeu (la caméra est fournie)
-  const brancher = () => {
-    const g = window.__game;
-    if (!g || !g.scene) return setTimeout(brancher, 1000);
-    if (g.scene.__soldatsBranche) return;
-    const avant = g.scene.onBeforeRender;
-    g.scene.onBeforeRender = function (renderer, sc, camera, ...rest) {
-      try { avant && avant.call(this, renderer, sc, camera, ...rest); } catch (_) {}
-      try { maj(camera); } catch (err) { if (etat.erreurs.length < 20) etat.erreurs.push(String(err?.message || err)); }
+  function brancherBras(bras) {
+    if (bras.__soldats) return;
+    bras.__soldats = true;
+    const orig = bras.poseOne;
+    bras.poseOne = function (u, n) {
+      const r = suivis.get(u);
+      if (!r || r.body !== u.body) return orig.call(this, u, n);
+      try { calculer(u, r); } catch (err) { noter(err); return orig.call(this, u, n); }
+      mul(n, r.elan, r.haut);
+      const n0 = this.n; orig.call(this, u, r.haut);
+      if (!r.colon) { this.n = n0; return; }              // nos bras remplacent ceux du jeu
+      try { brasColon(this, u, r, n0); } catch (err) { noter(err); }
     };
-    g.scene.__soldatsBranche = true;
-    setTimeout(brancher, 3000);   // la scène peut être remplacée (changement de carte) : on revérifie
-  };
-  const surveiller = () => { const g = window.__game; if (g?.scene && !g.scene.__soldatsBranche) { rigs.clear(); C = null; brancher(); } setTimeout(surveiller, 3000); };
-  brancher(); surveiller();
-  etat.retirerTout = () => { for (const [u, r] of [...rigs]) retirer(u, r); };
+    const armes = bras.hands;
+    if (armes?.poseOne && !armes.__soldats) {
+      armes.__soldats = true; const oa = armes.poseOne;
+      armes.poseOne = function (u, n, t) {
+        const r = suivis.get(u);
+        if (!r || r.body !== u.body) return oa.call(this, u, n, t);
+        try { calculer(u, r); } catch (err) { noter(err); return oa.call(this, u, n, t); }
+        if (u.toolSwing != null && u._toolG?.visible) {        // à la pioche : pas de fusil en plus de l'outil
+          const avant = []; for (const k of this.kinds.values()) avant.push([k, k.n, k.nu]);
+          oa.call(this, u, mul(n, r.elan, r.arme), t);
+          for (const k of this.kinds.values()) { const x = avant.find((q) => q[0] === k); k.n = x ? x[1] : 0; k.nu = x ? x[2] : 0; }
+          return;
+        }
+        return oa.call(this, u, mul(n, r.elan, r.arme), t);    // l'arme suit le buste
+      };
+    }
+  }
+
+  // ------------------------------------------------------------ dessin par lots (un seul appel de dessin par forme)
+  function lot(nom, geo, cap, couleurs) {
+    const m = new C.Lot(geo, C.materiau, cap); m.name = "soldats:" + nom; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.count = 0; m.visible = false; m.userData.noInstance = true;
+    m.raycast = () => {}; if (couleurs) { m.instanceColor = new C.bras.im.instanceColor.constructor(new Float32Array(cap * 3), 3); }
+    scene.add(m); return { m, n: 0, cap };
+  }
+  function lotsDe(cle) {
+    if (lots[cle]) return lots[cle];
+    const o = {}, soldat = cle !== "colon", g = soldat ? geometries(C, JEUX[cle]) : geometriesColon(C), cap = soldat ? REGLAGES.soldats : REGLAGES.colons;
+    for (const k of Object.keys(g)) o[k] = lot(cle + ":" + k, g[k], k === "torse" || k === "tete" ? cap : cap * 2, !soldat);
+    return (lots[cle] = o);
+  }
+  function viderLots() { if (lots) for (const k in lots) for (const j in lots[k] || {}) { const l = lots[k][j]; l.m.parent?.remove(l.m); l.m.geometry.dispose(); l.m.dispose?.(); } lots = null; }
+  function ecrire(l, m, coul) {
+    if (l.n >= l.cap) return; l.m.instanceMatrix.array.set(m, l.n * 16);
+    if (coul) l.m.instanceColor.array.set(coul, l.n * 3); l.n++;
+  }
+
+  // ------------------------------------------------------------ choix des personnes à animer
+  const homme = (u) => u && u.body?.legL && u.body.upper && u.mesh?.parent && !u.isVehicle && !u.isDrone && !u._zm && !u._zTenueMesh && !u.pooled && !u.charred;
+  const estColon = (u) => !!(u.civilian || u.colonist || u.role === "civilian");
+  function choisir(g, cam) {
+    const now = tReel, sol = [], col = [], v = choisir.v || (choisir.v = cam.position.clone());
+    const vues = new Set();
+    for (const liste of [g.units, g.corpses]) for (const u of liste || []) {
+      if (vues.has(u) || !homme(u)) continue; vues.add(u);
+      const r = suivis.get(u), c = estColon(u);
+      if (c ? u.dead || u.downed || !u.alive || u.body.robe : u.weapon === "unarmed" || u.body.armsBaked) continue;
+      if (!u.mesh.visible && !r) continue;
+      v.copy(u.mesh.position).project(cam);
+      const marge = r ? 1.6 : 1.25; if (v.z > 1 || Math.abs(v.x) > marge || Math.abs(v.y) > marge) continue;
+      (c ? col : sol).push([u.mesh.position.distanceToSquared(cam.position) * (r ? 0.75 : 1), u]);
+    }
+    const tri = (a, b) => a[0] - b[0];
+    for (const [l, max, c] of [[sol, REGLAGES.soldats, false], [col, REGLAGES.colons, true]]) {
+      if (l.length > max) l.sort(tri);
+      for (let i = 0; i < l.length; i++) {
+        const u = l[i][1]; let r = suivis.get(u);
+        if (i >= max) { if (r) r.vu = -1e9; continue; }
+        if (!r) try { r = prendre(u, c); } catch (err) { noter(err); continue; }
+        r.vu = now;
+      }
+    }
+    // on ne relâche quelqu'un qu'après un vrai délai : une absence d'une image ne doit jamais faire réapparaître l'ancien modèle
+    for (const [u, r] of suivis) if (!vues.has(u) || now - r.vu > REGLAGES.garde || (r.colon && (u.dead || u.downed))) lacher(u, r);
+    etat.colons = [...suivis.values()].filter((r) => r.colon).length; etat.actifs = suivis.size - etat.colons;
+  }
+  function prendre(u, colon) {
+    const r = { body: u.body, colon, G: nouvelleDemarche(u.id || 0), image: -1, vu: tReel, elan: mat(), haut: mat(), arme: mat(), corps: mat(), mort: 0, mains: [[0, 0, 0], [0, 0, 0]], cle: u.side === "hostile" ? "ennemi" : "ami" };
+    if (colon) r.couleurs = couleursJambe(u); else Object.assign(r, squelette(C));
+    elan(0, 0, 0, 0, 0, r.elan); suivis.set(u, r); etat.prises++; masquer(u, r); return r;
+  }
+  function masquer(u, r) {
+    // le corps peut être refabriqué par le jeu (changement de tenue) : on reprend aussitôt le nouveau
+    if (r.body !== u.body) { r.body = u.body; if (r.colon) r.couleurs = couleursJambe(u); }
+    for (const l of morceauxJeu(r.body, r.colon)) if (l.visible) l.visible = false;
+  }
+  // les pièces du corps du jeu (jambes, buste), sans les outils ou caisses que le jeu y accroche
+  function morceauxJeu(b, jambesSeules) {
+    if (b.pool?.leaves) return b.pool.leaves.filter((l) => !jambesSeules || l.k !== "upper").map((l) => l.m);
+    return [b.legL, b.legR, ...(jambesSeules ? [] : [b.upper])].flatMap((g) => g.children.filter((m) => m.isMesh));
+  }
+  // outils, caisses… accrochés au buste par le jeu : ils suivent aussi l'élan du buste
+  function accessoires(r) {
+    const b = r.body, n = b.upper.children.length; if (n <= (b.pool?.nUp ?? 2)) return;
+    const corps = b.pool?.leaves ? b.pool.leaves.map((l) => l.m) : b.upper.children.filter((m) => m.isMesh);
+    for (const c of b.upper.children) {
+      if (corps.includes(c) || !c.visible) continue;
+      c.updateMatrix(); mul(r.haut, c.matrix.elements, c.matrixWorld.elements);
+      for (const e of c.children) e.updateMatrixWorld(true);
+    }
+  }
+  function lacher(u, r) {
+    suivis.delete(u); const b = r.body;
+    try { for (const m of morceauxJeu(b, r.colon)) m.visible = true; if (u._bp && typeof u._bp === "object") u._bp.wOk = false; } catch (err) { noter(err); }
+  }
+  function lacherTout() { for (const [u, r] of [...suivis]) lacher(u, r); }
+  // couleurs du pantalon, du bas de jambe et des chaussures, lues sur la jambe du jeu
+  const parPalette = new Map();
+  function couleursJambe(u) {
+    const f = u.body.pool?.leaves?.find((l) => l.k === "legL"), p = f?.pal?.c, g = f?.g; if (!p || !g?.attributes?.aSlot) return null;
+    const deja = parPalette.get(f.pal); if (deja?.g === g) return deja.c;
+    const pos = g.attributes.position, sl = g.attributes.aSlot, bandes = [[-0.4, -0.1], [-0.66, -0.42], [-0.83, -0.74]];
+    const c = bandes.map(([a, b]) => { const n = new Map(); for (let i = 0; i < pos.count; i++) { const y = pos.getY(i); if (y >= a && y <= b) { const s = Math.round(sl.getX(i)); n.set(s, (n.get(s) || 0) + 1); } } let k = 0, max = -1; for (const [s, q] of n) if (q > max) { max = q; k = s; } return Float32Array.from([p[k * 4], p[k * 4 + 1], p[k * 4 + 2]]); });
+    parPalette.set(f.pal, { g, c }); return c;
+  }
+
+  // ------------------------------------------------------------ calcul d'une personne (une fois par image)
+  function calculer(u, r) {
+    if (r.image === image) return; r.image = image;
+    const ech = u.mesh.scale.y || 1, G = r.G; avancer(G, u, dt, ech);
+    const mort = u.dead || u.downed; r.mort = mort ? Math.min(1, r.mort + dt / 1.4) : 0;
+    const sol = u.dead || u.downed || Math.abs(u.mesh.rotation.x) > 0.35 ? 0 : Math.max(-0.7, Math.min(0.1, ((u.gy || 0) - u.mesh.position.y) / ech));
+    poserJambes(G, u, r.body, dt, tJeu || 0, sol);
+    elan(G.dy, -G.lateral, G.torsion, G.penche, G.roulis, r.elan);
+  }
+
+  // outil tenu à deux mains (pioche) : positions des mains sur le manche, dans le repère du buste
+  function manche(u, k) {
+    const t = u._toolG; if (u.toolSwing == null || !t || t.parent !== u.body.upper) return null;
+    const rx = t.rotation.x, y = k ? 0.05 : 0.24, p = t.position; return [p.x, p.y + y * Math.cos(rx), p.z + y * Math.sin(rx)];
+  }
+  // bras des colons : balancés à l'opposé des jambes quand ils marchent les mains libres
+  const S = { x: 0, y: 0, z: 0, kx: 0, ky: 0, kz: 0 }, M1 = mat();
+  function brasColon(bras, u, r, n0) {
+    const an = u.anim, al = an?.al; if (!al || bras.n - n0 !== 2) return;
+    const G = r.G, outil = manche(u, 0);
+    const libre = !(u.carrying || u.crate || u._dutyCrate || u.toolSwing != null || u.target || u.carriedBy || (an.ikD || 0) > 0.05 || (an.ikS || 0) > 0.05 || u.disarm > (tJeu || 0) || u.dead || u.downed);
+    r.libre = (r.libre || 0) + ((libre ? 1 : 0) - (r.libre || 0)) * Math.min(1, dt * 6);
+    const w = r.libre * G.m * (1 - (an.actW || 0)) * (1 - G.couche); if (w < 0.01 && !outil) return;
+    const im = bras.im.instanceMatrix.array, fm = bras.fm.instanceMatrix.array;
+    const amp = lerp(Math.min(0.42, 0.14 + 0.2 * G.v), 0.62, G.course), pli = lerp(0.24, 1.4, G.course);
+    for (let i = 0; i < 2; i++) {
+      const a = al[i * 2], f = al[i * 2 + 1], sx = a[12], sy = a[13], sz = a[14], l1 = Math.hypot(f[12] - sx, f[13] - sy, f[14] - sz);
+      let ux, uy, uz, vx, vy, vz; const cote = i ? 1 : -1;
+      if (outil) {
+        const h = manche(u, i); resoudre(l1, l1 + 0.03, sx, sy, sz, h[0], h[1], h[2], cote * 0.7, -1, -0.4, S);
+        ux = (S.kx - sx) / l1; uy = (S.ky - sy) / l1; uz = (S.kz - sz) / l1; vx = S.x - S.kx; vy = S.y - S.ky; vz = S.z - S.kz;
+      } else {
+        const b = -amp * Math.cos(6.2832 * (G.ph + (i ? 0.5 : 0)) - 0.25), av = Math.max(0, b) * 0.9, t = b - 0.1 * G.course - 0.04, q = t + pli + av * 0.5;
+        ux = cote * 0.13; uy = -Math.cos(t); uz = Math.sin(t); vx = cote * lerp(0.03, -0.28, G.course); vy = -Math.cos(q); vz = Math.sin(q);
+        const gx = -a[4], gy = -a[5], gz = -a[6]; ux = lerp(gx, ux, w); uy = lerp(gy, uy, w); uz = lerp(gz, uz, w); vx = lerp(-f[4], vx, w); vy = lerp(-f[5], vy, w); vz = lerp(-f[6], vz, w);
+      }
+      let n = Math.hypot(ux, uy, uz) || 1; ux /= n; uy /= n; uz /= n; n = Math.hypot(vx, vy, vz) || 1; vx /= n; vy /= n; vz /= n;
+      mul(r.haut, segment(ux, uy, uz, sx, sy, sz, M1), im, (n0 + i) * 16);
+      mul(r.haut, segment(vx, vy, vz, sx + ux * l1, sy + uy * l1, sz + uz * l1, M1), fm, (n0 + i) * 16);
+    }
+  }
+
+  // ------------------------------------------------------------ dessin d'une personne
+  const M2 = mat(), M3 = mat();
+  function jambes(u, r, W, L, coul) {
+    mul(W, TOURNE, r.corps);
+    for (let i = 0; i < 2; i++) {
+      const p = r.G.p[i]; let x = p.kx - p.hx, y = p.ky - p.hy, z = p.kz - p.hz, n = Math.hypot(x, y, z) || 1;
+      ecrire(L.cuisse, mul(r.corps, segment(x / n, y / n, z / n, p.hx, p.hy, p.hz, M2), M3), coul?.[0]);
+      x = p.x - p.kx; y = p.y - p.ky; z = p.z - p.kz; n = Math.hypot(x, y, z) || 1;
+      ecrire(L.tibia, mul(r.corps, segment(x / n, y / n, z / n, p.kx, p.ky, p.kz, M2), M3), coul?.[1]);
+      const ct = Math.cos(p.tangage), st = Math.sin(p.tangage), cl = Math.cos(-p.lacet), sl = Math.sin(-p.lacet);
+      M2[0] = cl * ct; M2[1] = st; M2[2] = -sl * ct; M2[3] = 0; M2[4] = -cl * st; M2[5] = ct; M2[6] = sl * st; M2[7] = 0; M2[8] = sl; M2[9] = 0; M2[10] = cl; M2[11] = 0; M2[12] = p.x; M2[13] = p.y; M2[14] = p.z; M2[15] = 1;
+      ecrire(L.pied, mul(r.corps, M2, M3), coul?.[2]);
+    }
+  }
+  function dessiner(u, r) {
+    const z = u._bp && typeof u._bp === "object" && !u._bp.gone ? u._bp : null;
+    if (!u.mesh.parent || r.cache || (z && u._vOff)) return;
+    let W, H;
+    if (z) { W = z.W[0]; H = z.W[3]; } else { u.body.upper.updateWorldMatrix(true, false); W = u.mesh.matrixWorld.elements; H = u.body.upper.matrixWorld.elements; }
+    calculer(u, r); mul(H, r.elan, r.haut); accessoires(r);
+    if (r.colon) {
+      jambes(u, r, W, lotsDe("colon"), r.couleurs || BLANC);
+      if (z) z.P.leaves.forEach((k, i) => {         // le buste dessiné par le jeu suit la démarche
+        if (k.k !== "upper") return; const tex = z.pool.bm[k.bm]._matricesTexture; if (!tex) return;
+        mul(r.haut, k.ident ? IDENT : k.lm, tex.image.data, z.ids[i] * 16); tex.needsUpdate = true;
+      });
+      return;
+    }
+    const L = lotsDe(r.cle); jambes(u, r, W, L);
+    const al = u.anim?.al, m = r.mains, lg = 0.27;
+    for (let i = 0; i < 2; i++) {
+      const h = manche(u, i); let x, y, zz;
+      if (h) [x, y, zz] = h; else if (al) { const f = al[i * 2 + 1]; x = f[12] - f[4] * lg; y = f[13] - f[5] * lg; zz = f[14] - f[6] * lg; } else { x = i ? 0.2 : -0.2; y = 0; zz = 0.1; }
+      m[i][0] = zz; m[i][1] = y; m[i][2] = -x;
+    }
+    const calme = (u.anim?.idle || 0) * (1 - (u.anim?.aim || 0));
+    poserHaut(r.os, m, { chute: r.mort, coteChute: (u.id || 0) & 1 ? 1 : -1, regard: -r.G.torsion * 0.8 + calme * 0.45 * Math.sin((tJeu || 0) * 0.35 + r.G.graine) * doux(Math.sin((tJeu || 0) * 0.23 + r.G.graine * 2) * 2), hoche: -r.G.penche * 0.6 });
+    mul(r.haut, TOURNE, M3); r.os.racine.matrix.fromArray(M3); r.os.racine.updateMatrixWorld(true);
+    for (const [k, g] of r.morceaux) ecrire(L[k], g.matrixWorld.elements);
+  }
+  const IDENT = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), BLANC = [[0.12, 0.12, 0.1], [0.12, 0.12, 0.1], [0.03, 0.03, 0.03]].map((c) => Float32Array.from(c));
+
+  // ------------------------------------------------------------ avant et après le dessin des corps par le jeu
+  function avant(camera) {
+    const g = window.__game; if (!g?.scene || !camera) return false;
+    const bras = trouverBras(g); if (!bras || !preparer(g, bras)) return false;
+    if (!etat.actif) { if (suivis.size) { lacherTout(); return true; } return false; }
+    if (g.pr?.camera && camera !== g.pr.camera) { return suivis.size > 0; }
+    image++; const now = performance.now() / 1000; tReel = now;
+    const t = typeof g.time === "number" ? g.time : now; dt = tJeu === null ? 0 : Math.max(0, Math.min(0.25, t - tJeu)); tJeu = t;
+    if (now - (avant.t || 0) > 0.25) { avant.t = now; camera.updateMatrixWorld?.(); choisir(g, camera); }
+    for (const [u, r] of suivis) { r.cache = !u.mesh.visible; masquer(u, r); }
+    return true;
+  }
+  function apres() {
+    if (!lots) return;
+    for (const k in lots) for (const j in lots[k] || {}) lots[k][j].n = 0;
+    for (const [u, r] of suivis) try { dessiner(u, r); } catch (err) { noter(err); }
+    for (const k in lots) for (const j in lots[k] || {}) { const l = lots[k][j]; l.m.count = l.n; l.m.visible = l.n > 0; l.m.instanceMatrix.needsUpdate = true; if (l.m.instanceColor) l.m.instanceColor.needsUpdate = true; }
+  }
+  // Le jeu refait ses crochets de rendu à chaque carte : on se branche autour de celui qui dessine les corps, et on revérifie.
+  function brancher() {
+    const s = window.__game?.scene, h = s?.userData?.__hooks?.get?.("bodies");
+    if (h && !h.__soldats) {
+      h.__soldats = true; const orig = h.before;
+      h.before = function (r, sc, cam, ...x) {
+        let ok = false; const ici = sc === window.__game?.scene;
+        if (ici) try { ok = avant(cam); } catch (err) { noter(err); }
+        const v = orig?.call(this, r, sc, cam, ...x);
+        if (ok) try { apres(); } catch (err) { noter(err); }
+        return v;
+      };
+    }
+  }
+  brancher(); setInterval(() => { try { brancher(); } catch (err) { noter(err); } }, 500);
+  etat.retirerTout = lacherTout;
   return etat;
 }

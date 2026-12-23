@@ -1,8 +1,8 @@
 {
   "id": "mickael.soldats",
   "name": "Soldats réalistes",
-  "version": "1.0.5",
-  "description": "Soldats articulés (bassin, buste, tête, épaules, coudes, mains, genoux, pieds) avec animations réalistes : marche, course, visée, recul, rechargement, choc et chute avec arme lâchée. Actif sur les soldats proches de la caméra. Nécessite « Autoriser le code ».",
+  "version": "1.1.0",
+  "description": "EN: Realistic movement for soldiers, Dropnauts and colonists: real walk and run with bending knees and planted feet, aiming, reloading, mining, sitting, falls. Needs “run code”. — FR : Mouvements réalistes pour les soldats, les Dropnauts et les colons : vraie marche et course (genoux qui plient, pieds posés au sol), visée, rechargement, minage, position assise, chutes. Nécessite « Autoriser le code ».",
   "author": "Mickael",
   "script": "lanceur.js"
 }

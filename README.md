@@ -1,11 +1,18 @@
-# Soldats réalistes (mod Dropnauts)
+# Soldats réalistes / Realistic Soldiers (mod Dropnauts) — v1.1.0
 
-Remplace le dessin des soldats proches de la caméra par un soldat articulé : bassin, buste, cou, tête, épaules, bras, coudes, mains, cuisses, genoux et pieds, avec gilet, sac, casque, genouillères, gants et rangers.
+Mouvements réalistes pour les **soldats, les Dropnauts et les colons**.
 
-Animations : marche et course (genoux qui plient, pieds à plat, buste qui pivote), arme basse ou épaulée, recul au tir, rechargement (main au chargeur puis au gilet), choc à l'impact, genoux qui lâchent, bras inertes et arme lâchée qui tombe au sol.
+- **Démarche** : marche et course calées sur la distance réellement parcourue (les pieds ne glissent plus), attaque du talon, poussée des orteils, genoux qui plient, bassin et épaules qui bougent, piétinement en se tournant.
+- **Soldats et Dropnauts** : corps articulé complet. Les mains tiennent la vraie arme du jeu (rechargement, grenade, pioche, caisse).
+- **Colons et civils** : ils gardent leurs vêtements, sacs et outils, avec des jambes articulées et des bras qui se balancent ; assis, à genoux et au travail, les pieds se posent au sol.
+- Le comportement (déplacements, tirs, collisions) reste celui du jeu.
 
-Le comportement des soldats (déplacements, tirs, collisions) reste celui du jeu. Seuls les 40 soldats les plus proches de la caméra sont animés ainsi, pour garder le jeu fluide.
+## 1.1.0
+- Colons et civils animés.
+- Corrigé : soldats et Dropnauts avec 4 bras (et deux armes).
+- Corrigé : modèle qui clignotait entre l'ancien et le nouveau pendant le minage.
+- Corrigé : mod qui se débranchait à l'arrivée sur une nouvelle carte (version Steam).
+- Dessin par lots : beaucoup moins d'appels de dessin qu'avant.
 
 ## Installation
-
-Ajoute `https://mk83-fr.github.io/dropnauts-soldats-realistes/mod.json` dans le gestionnaire de mods du jeu et autorise le code du mod.
+Ajoute `https://mk83-fr.github.io/dropnauts-soldats-realistes/mod.json` dans le gestionnaire de mods, ou copie le dossier sous le nom `mickael.soldats` dans le dossier des mods (version Steam), puis autorise le code du mod.
