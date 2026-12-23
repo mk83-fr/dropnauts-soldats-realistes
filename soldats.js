@@ -2,20 +2,23 @@
 // Soldats et Dropnauts : corps articulé complet. Colons et civils : leur corps, leurs vêtements et leurs outils restent
 // ceux du jeu, avec des jambes articulées (genoux, pieds) et une vraie démarche.
 // Le comportement (déplacements, tirs, collisions) reste celui du jeu.
-import { geometries, geometriesColon, squelette, poserHaut, PALETTE, DIM } from "./soldat.js?v=1.1.0";
-import { nouvelleDemarche, avancer, poserJambes, resoudre, doux, lerp } from "./demarche.js?v=1.1.0";
-import { mat, mul, segment, elan, TOURNE } from "./membres.js?v=1.1.0";
+import { geometries, geometrie, geometriesColon, squelette, poserHaut, PALETTE, DIM } from "./soldat.js?v=1.2.0";
+import { nouvelleDemarche, avancer, poserJambes, resoudre, doux, lerp } from "./demarche.js?v=1.2.0";
+import { UNIFORMES, TAILLE, motif, paletteDe, tenueDe, pieceTenue, morceauxTenue } from "./tenues.js?v=1.2.0";
+import { poidsPort, deplacement } from "./port.js?v=1.2.0";
+import { installer } from "./vestiaire.js?v=1.2.0";
+import { mat, mul, segment, elan, TOURNE } from "./membres.js?v=1.2.0";
 
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
 const REGLAGES = { soldats: 48, colons: 160, garde: 2.5 };
 const PALETTE_ENNEMI = { ...PALETTE, treillis: 0x4a4a44, treillisSombre: 0x37372f, gilet: 0x2e2e2a, poche: 0x3a3a34, casque: 0x34342e, sangle: 0x26241f, gants: 0x1f1e1b };
-const JEUX = { ami: PALETTE, ennemi: PALETTE_ENNEMI };
 
-export default function setup() {
-  const etat = (window.__soldatsRealistes = { version: VERSION, actifs: 0, colons: 0, prises: 0, erreurs: [], pret: false, actif: true });
+export default function setup(api) {
+  const etat = (window.__soldatsRealistes = { version: VERSION, actifs: 0, colons: 0, prises: 0, erreurs: [], pret: false, actif: true, tenues: {} });
   const noter = (err) => { if (etat.erreurs.length < 20) etat.erreurs.push(String(err?.stack || err).slice(0, 300)); };
   let C = null, scene = null, lots = null, image = 0, tJeu = null, dt = 0, tReel = 0;
   const suivis = new Map();   // unité → suivi
+  const materiaux = new Map();
   etat.suivis = suivis;
 
   // ------------------------------------------------------------ accès au moteur du jeu
@@ -32,7 +35,7 @@ export default function setup() {
     lacherTout(); viderLots(); scene = g.scene;
     const geo = bras.im.geometry;
     C = { bras, Group: u.body.upper.constructor, Lot: bras.im.constructor, Geometry: Object.getPrototypeOf(geo.constructor.prototype)?.isBufferGeometry ? Object.getPrototypeOf(geo.constructor) : geo.constructor, Attribute: geo.attributes.position.constructor, materiau: bras.im.material };
-    lots = { ami: null, ennemi: null, colon: null };
+    lots = {};
     brancherBras(bras);
     etat.pret = true;
     return true;
@@ -63,24 +66,48 @@ export default function setup() {
           for (const k of this.kinds.values()) { const x = avant.find((q) => q[0] === k); k.n = x ? x[1] : 0; k.nu = x ? x[2] : 0; }
           return;
         }
-        return oa.call(this, u, mul(n, r.elan, r.arme), t);    // l'arme suit le buste
+        mul(n, r.elan, r.arme);                                // l'arme suit le buste
+        const q = r.colon ? null : deplacement(u, r, r.depl); if (q) mul(r.arme, q, r.arme2);
+        return oa.call(this, u, q ? r.arme2 : r.arme, t);
       };
     }
   }
 
   // ------------------------------------------------------------ dessin par lots (un seul appel de dessin par forme)
-  function lot(nom, geo, cap, couleurs) {
-    const m = new C.Lot(geo, C.materiau, cap); m.name = "soldats:" + nom; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.count = 0; m.visible = false; m.userData.noInstance = true;
+  function lot(nom, geo, cap, couleurs, materiau = C.materiau) {
+    const m = new C.Lot(geo, materiau, cap); m.name = "soldats:" + nom; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.count = 0; m.visible = false; m.userData.noInstance = true;
     m.raycast = () => {}; if (couleurs) { m.instanceColor = new C.bras.im.instanceColor.constructor(new Float32Array(cap * 3), 3); }
     scene.add(m); return { m, n: 0, cap };
   }
+  // tissu camouflé d'un uniforme : même matière que le jeu, avec l'image du motif
+  // la classe d'image du jeu est reprise sur une image de données existante (corps dessinés par lots, squelettes…)
+  function classeImage() {
+    for (const u of window.__game?.units || []) { const b = u?._bp?.pool?.bm; if (b) for (const k in b) if (b[k]?._matricesTexture) return b[k]._matricesTexture.constructor; }
+    let T = null; scene.traverse((o) => { T ||= o._matricesTexture?.constructor || o._colorsTexture?.constructor || o.skeleton?.boneTexture?.constructor || null; });
+    return T;
+  }
+  function materiauDe(uni) {
+    const U = UNIFORMES[uni]; if (!U?.motif) return C.materiau; if (!C.Texture && !(C.Texture = classeImage())) return C.materiau;
+    let m = materiaux.get(uni);
+    if (!m) {
+      const t = new C.Texture(motif(U.motif), TAILLE, TAILLE); t.colorSpace = "srgb"; t.magFilter = 1006; t.minFilter = 1008; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+      m = C.materiau.clone(); m.map = t; materiaux.set(uni, m);
+    }
+    return m;
+  }
+  const famille = (r) => (r.cle === "ennemi" ? "ennemi" : r.tenue.uniforme);
+  const palette = (f) => (f === "ennemi" ? PALETTE_ENNEMI : paletteDe(PALETTE, UNIFORMES[f]));
   function lotsDe(cle) {
     if (lots[cle]) return lots[cle];
-    const o = {}, soldat = cle !== "colon", g = soldat ? geometries(C, JEUX[cle]) : geometriesColon(C), cap = soldat ? REGLAGES.soldats : REGLAGES.colons;
-    for (const k of Object.keys(g)) o[k] = lot(cle + ":" + k, g[k], k === "torse" || k === "tete" ? cap : cap * 2, !soldat);
+    const o = {}, soldat = cle !== "colon", camo = soldat && cle !== "ennemi" && materiauDe(cle) !== C.materiau, cap = soldat ? REGLAGES.soldats : REGLAGES.colons;
+    const P = soldat && palette(cle); if (soldat && !camo) for (const k in P) if (P[k] === "M") P[k] = PALETTE[k];
+    const g = soldat ? geometries(C, P, camo) : geometriesColon(C);
+    for (const k of Object.keys(g)) o[k] = lot(cle + ":" + k, g[k], k === "torse" || k === "tete" ? cap : cap * 2, !soldat, camo ? materiauDe(cle) : C.materiau);
+    // pièces d'équipement : fabriquées seulement quand quelqu'un les porte
+    if (soldat) Object.defineProperty(o, "piece", { value: (k) => o[k] || (o[k] = lot(cle + ":" + k, geometrie(C, pieceTenue(k, P, UNIFORMES[cle] || UNIFORMES.dropnauts), camo), k.startsWith("epaules") ? cap * 2 : cap, false, camo ? materiauDe(cle) : C.materiau)) });
     return (lots[cle] = o);
   }
-  function viderLots() { if (lots) for (const k in lots) for (const j in lots[k] || {}) { const l = lots[k][j]; l.m.parent?.remove(l.m); l.m.geometry.dispose(); l.m.dispose?.(); } lots = null; }
+  function viderLots() { if (lots) for (const k in lots) for (const j in lots[k] || {}) { const l = lots[k][j]; l.m.parent?.remove(l.m); l.m.geometry.dispose(); l.m.dispose?.(); } for (const m of materiaux.values()) { m.map?.dispose(); m.dispose(); } materiaux.clear(); lots = null; }
   function ecrire(l, m, coul) {
     if (l.n >= l.cap) return; l.m.instanceMatrix.array.set(m, l.n * 16);
     if (coul) l.m.instanceColor.array.set(coul, l.n * 3); l.n++;
@@ -116,11 +143,14 @@ export default function setup() {
     etat.colons = [...suivis.values()].filter((r) => r.colon).length; etat.actifs = suivis.size - etat.colons;
   }
   function prendre(u, colon) {
-    const r = { body: u.body, colon, G: nouvelleDemarche(u.id || 0), image: -1, vu: tReel, elan: mat(), haut: mat(), arme: mat(), corps: mat(), mort: 0, mains: [[0, 0, 0], [0, 0, 0]], cle: u.side === "hostile" ? "ennemi" : "ami" };
-    if (colon) r.couleurs = couleursJambe(u); else Object.assign(r, squelette(C));
+    const r = { body: u.body, colon, G: nouvelleDemarche(u.id || 0), image: -1, vu: tReel, elan: mat(), haut: mat(), arme: mat(), arme2: mat(), depl: mat(), port: 0, corps: mat(), mort: 0, mains: [[0, 0, 0], [0, 0, 0]], cle: u.side === "hostile" ? "ennemi" : "ami" };
+    if (colon) r.couleurs = couleursJambe(u); else { Object.assign(r, squelette(C)); habiller(u, r); }
     elan(0, 0, 0, 0, 0, r.elan); suivis.set(u, r); etat.prises++; masquer(u, r); return r;
   }
+  function habiller(u, r) { r.role = u.role; r.tenue = tenueDe(u, etat.tenues); r.equipement = morceauxTenue(r.tenue).map(([k, os]) => [k, r.os[os]]); }
+  etat.rhabiller = () => { for (const [u, r] of suivis) if (!r.colon) habiller(u, r); };
   function masquer(u, r) {
+    if (!r.colon && r.role !== u.role) habiller(u, r);
     // le corps peut être refabriqué par le jeu (changement de tenue) : on reprend aussitôt le nouveau
     if (r.body !== u.body) { r.body = u.body; if (r.colon) r.couleurs = couleursJambe(u); }
     for (const l of morceauxJeu(r.body, r.colon)) if (l.visible) l.visible = false;
@@ -161,10 +191,17 @@ export default function setup() {
     const ech = u.mesh.scale.y || 1, G = r.G; avancer(G, u, dt, ech);
     const mort = u.dead || u.downed; r.mort = mort ? Math.min(1, r.mort + dt / 1.4) : 0;
     const sol = u.dead || u.downed || Math.abs(u.mesh.rotation.x) > 0.35 ? 0 : Math.max(-0.7, Math.min(0.1, ((u.gy || 0) - u.mesh.position.y) / ech));
-    poserJambes(G, u, r.body, dt, tJeu || 0, sol);
+    poserJambes(G, u, r.body, dt, tJeu || 0, sol, terrainSous(u, ech));
+    if (!r.colon) poidsPort(u, r, dt, tJeu || 0);
     elan(G.dy, -G.lateral, G.torsion, G.penche, G.roulis, r.elan);
   }
 
+  // hauteur du terrain sous un point du repère du corps ; un écart brusque (marche, mur, toit) est ignoré
+  function terrainSous(u, ech) {
+    const g = window.__game; if (!(g?.L?.relief || g?.layout?.relief) || typeof g.groundY !== "function") return null;
+    const p = u.mesh.position, c = Math.cos(u.mesh.rotation.y) * ech, s = Math.sin(u.mesh.rotation.y) * ech;
+    return (x, z, base) => { const h = ((g.groundY(p.x + x * s - z * c, p.z + x * c + z * s) || 0) - p.y) / ech; return Math.abs(h - base) < 0.34 ? h : base; };
+  }
   // outil tenu à deux mains (pioche) : positions des mains sur le manche, dans le repère du buste
   function manche(u, k) {
     const t = u._toolG; if (u.toolSwing == null || !t || t.parent !== u.body.upper) return null;
@@ -225,17 +262,20 @@ export default function setup() {
       });
       return;
     }
-    const L = lotsDe(r.cle); jambes(u, r, W, L);
+    const L = lotsDe(famille(r)); jambes(u, r, W, L);
     const al = u.anim?.al, m = r.mains, lg = 0.27;
+    const q = deplacement(u, r, r.depl);
     for (let i = 0; i < 2; i++) {
       const h = manche(u, i); let x, y, zz;
       if (h) [x, y, zz] = h; else if (al) { const f = al[i * 2 + 1]; x = f[12] - f[4] * lg; y = f[13] - f[5] * lg; zz = f[14] - f[6] * lg; } else { x = i ? 0.2 : -0.2; y = 0; zz = 0.1; }
+      if (q && !h) { const a = x, b = y, c = zz; x = q[0] * a + q[4] * b + q[8] * c + q[12]; y = q[1] * a + q[5] * b + q[9] * c + q[13]; zz = q[2] * a + q[6] * b + q[10] * c + q[14]; }
       m[i][0] = zz; m[i][1] = y; m[i][2] = -x;
     }
     const calme = (u.anim?.idle || 0) * (1 - (u.anim?.aim || 0));
     poserHaut(r.os, m, { chute: r.mort, coteChute: (u.id || 0) & 1 ? 1 : -1, regard: -r.G.torsion * 0.8 + calme * 0.45 * Math.sin((tJeu || 0) * 0.35 + r.G.graine) * doux(Math.sin((tJeu || 0) * 0.23 + r.G.graine * 2) * 2), hoche: -r.G.penche * 0.6 });
     mul(r.haut, TOURNE, M3); r.os.racine.matrix.fromArray(M3); r.os.racine.updateMatrixWorld(true);
     for (const [k, g] of r.morceaux) ecrire(L[k], g.matrixWorld.elements);
+    for (const [k, g] of r.equipement) ecrire(L.piece(k), g.matrixWorld.elements);
   }
   const IDENT = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), BLANC = [[0.12, 0.12, 0.1], [0.12, 0.12, 0.1], [0.03, 0.03, 0.03]].map((c) => Float32Array.from(c));
 
@@ -272,6 +312,7 @@ export default function setup() {
     }
   }
   brancher(); setInterval(() => { try { brancher(); } catch (err) { noter(err); } }, 500);
+  installer(api, etat, { classes: () => C, materiau: (u) => materiauDe(u) }, noter);
   etat.retirerTout = lacherTout;
   return etat;
 }

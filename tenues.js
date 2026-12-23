@@ -1,0 +1,165 @@
+// Uniformes et équipements des soldats : motifs de camouflage, coiffes, sacs, gilets, épaulières et insignes.
+// Chaque pièce est une petite forme séparée ; un soldat = un uniforme + une pièce par emplacement.
+// Repère : x = avant, y = haut, z = côté droit. « M » = tissu camouflé de l'uniforme (motif), sinon une couleur.
+import * as F from "./formes.js?v=1.0.0";
+const T = F.transformer, PI2 = Math.PI / 2;
+const lisse = (m, it = 2, f = 0.45) => F.lisser(m, { iterations: it, force: f });
+const cyl = (r, l, n = 10) => T(F.prisme(r, l, n), { y: -l / 2 });                       // cylindre vertical centré
+const bloc = (w, h, d, c = 0.02) => T(F.plaqueChanfreinee(w, h, d, c), { y: -h / 2 });    // bloc aux arêtes cassées, centré
+const M = "M";
+
+// ---------------------------------------------------------------- uniformes
+const SANG = 0xb3261e, BLANC = 0xe8e6df;
+export const UNIFORMES = {
+  dropnauts: { nom: "Dropnauts", detail: "Vert olive d'origine", c: {} , casque: "standard" },
+  usa: { nom: "États-Unis", detail: "Camouflage multi-environnement", motif: "usa", casque: "usa", drapeau: "usa", beret: 0x1b1d20,
+    c: { treillisSombre: M, casque: M, gilet: 0x877354, poche: 0x7c6a4c, sangle: 0x5f523c, gants: 0x6f6047, botte: 0x74593c, visiere: 0x1b1a18 } },
+  france: { nom: "France", detail: "Camouflage Centre-Europe", motif: "france", casque: "france", drapeau: "france", beret: 0x1f2b45,
+    c: { treillisSombre: M, casque: M, gilet: 0x4b5138, poche: 0x434932, sangle: 0x2f3024, gants: 0x26251f, botte: 0x2a211a, visiere: 0x191c1f } },
+  allemagne: { nom: "Allemagne", detail: "Flecktarn", motif: "allemagne", casque: "allemagne", drapeau: "allemagne", beret: 0x4a1520,
+    c: { treillisSombre: M, casque: M, gilet: 0x4a4f35, poche: 0x3f442d, sangle: 0x2b2d20, gants: 0x23231c, botte: 0x1f1b17, visiere: 0x15181a } },
+  royaumeuni: { nom: "Royaume-Uni", detail: "Camouflage à coups de pinceau", motif: "royaumeuni", casque: "royaumeuni", drapeau: "royaumeuni", beret: 0x57211f,
+    c: { treillisSombre: M, casque: M, gilet: 0x7d7450, poche: 0x716845, sangle: 0x524b33, gants: 0x4a422f, botte: 0x4b3626, visiere: 0x1b1a16 } },
+};
+
+// ---------------------------------------------------------------- motifs (image carrée ; la bande du bas reste blanche pour les pièces unies)
+export const TAILLE = 512, BANDE = 48;
+const hach = (x, y, s) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1440662683); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function bruit(x, y, s) { const a = Math.floor(x), b = Math.floor(y), f = x - a, g = y - b, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), p = hach(a, b, s), q = hach(a + 1, b, s), r = hach(a, b + 1, s), t = hach(a + 1, b + 1, s); return p + (q - p) * u + (r - p) * v + (p - q - r + t) * u * v; }
+const taches = (x, y, s) => 0.62 * bruit(x, y, s) + 0.26 * bruit(x * 2.3 + 7, y * 2.3 + 3, s + 1) + 0.12 * bruit(x * 5.1, y * 5.1, s + 2);
+const COUL = {
+  // liste [couleur, étirement x, étirement y, seuil, graine] peinte de bas en haut
+  usa: { fond: 0xa59672, couches: [[0x7f7b57, 9, 15, 0.52, 11], [0x67704a, 11, 20, 0.6, 21], [0x6e5740, 12, 26, 0.625, 31], [0xc2b691, 14, 34, 0.665, 41], [0x463a2d, 20, 46, 0.7, 51]] },
+  france: { fond: 0xa9986f, couches: [[0x59683f, 4.2, 9, 0.44, 13], [0x67482f, 4.6, 10, 0.565, 23], [0x20211d, 5.5, 15, 0.655, 33]] },
+  royaumeuni: { fond: 0xaa9f74, couches: [[0x6f7747, 6, 16, 0.5, 17], [0x5a4431, 7, 22, 0.6, 27], [0xc4b98f, 12, 40, 0.69, 37], [0x3f4a2c, 9, 34, 0.67, 47]] },
+};
+export function motif(nom) {
+  const N = TAILLE, d = new Uint8Array(N * N * 4).fill(255);
+  const pt = (i, hex) => { d[i] = hex >> 16; d[i + 1] = (hex >> 8) & 255; d[i + 2] = hex & 255; };
+  if (nom === "allemagne") {           // flecktarn : grappes de petites taches rondes
+    for (let y = BANDE; y < N; y++) for (let x = 0; x < N; x++) pt((y * N + x) * 4, 0x858a63);
+    for (const [hex, s, seuil] of [[0x566a3c, 5, 0.44], [0x33452b, 6, 0.55], [0x6a432f, 7, 0.585], [0x20231c, 8, 0.64]]) {
+      const pas = 9;
+      for (let j = Math.ceil(BANDE / pas); j < N / pas; j++) for (let i = 0; i < N / pas; i++) {
+        const cx = (i + hach(i, j, s)) * pas, cy = (j + hach(i, j, s + 90)) * pas;
+        if (0.7 * bruit(cx / 46, cy / 46, s) + 0.3 * bruit(cx / 17, cy / 17, s + 40) < seuil) continue;
+        const r = 4 + 4.5 * hach(i, j, s + 180), a = Math.max(BANDE, Math.floor(cy - r)), b = Math.min(N - 1, Math.ceil(cy + r));
+        for (let y = a; y <= b; y++) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(N - 1, cx + r); x++) if ((x - cx) ** 2 + (y - cy) ** 2 < r * r) pt((y * N + x) * 4, hex);
+      }
+    }
+  } else {
+    const c = COUL[nom];
+    for (let y = BANDE; y < N; y++) for (let x = 0; x < N; x++) { let h = c.fond; const u = x / N, v = y / N; for (const [hex, ex, ey, s, g] of c.couches) if (taches(u * ex, v * ey, g) > s) h = hex; pt((y * N + x) * 4, h); }
+  }
+  return d;
+}
+
+// ---------------------------------------------------------------- pièces
+// tête : origine au centre de la tête ; torse : origine au bassin (0,82 m du sol)
+const coque = (r = 0.148, bord = -0.005, evase = 0) => T(F.revolution([[0, 0.17], [r * 0.62, 0.153], [r * 0.92, 0.095], [r, 0.035], [r + evase, bord], [0, bord]], 16, { lisse: true }), { rx: -PI2, y: 0.03, sx: 1.1 });
+const casques = {
+  standard: () => [[T(F.revolution([[0, 0.17], [0.09, 0.15], [0.135, 0.09], [0.145, 0.03], [0.14, -0.005], [0, -0.005]], 14, { lisse: true }), { rx: -PI2, y: 0.03 }), "casque"]],
+  // coupe haute avec rails latéraux
+  usa: (P) => [[coque(0.15, 0.012), "casque"], ...[-1, 1].map((s) => [T(bloc(0.15, 0.028, 0.014, 0.005), { x: -0.01, y: 0.062, z: s * 0.151 }), P.sangle]), [T(bloc(0.03, 0.05, 0.05, 0.008), { x: 0.152, y: 0.115 }), "visiere"], [T(bloc(0.04, 0.05, 0.07, 0.01), { x: -0.165, y: 0.07 }), P.sangle]],
+  // calotte ronde avec petite visière
+  france: (P) => [[coque(0.15, -0.012, 0.006), "casque"], [T(lisse(F.biseau(0.07, 0.2, 0.014, 0.02, { retraitCotes: 0.03 }), 1, 0.4), { x: 0.175, y: 0.022, rz: -0.18 }), "casque"], [T(cyl(0.158, 0.014, 16), { y: 0.052, sx: 1.08 }), P.sangle]],
+  // bords descendant sur les oreilles et la nuque
+  allemagne: (P) => [[coque(0.15, 0.0, 0.012), "casque"], ...[-1, 1].map((s) => [T(lisse(bloc(0.17, 0.1, 0.03, 0.012), 1, 0.4), { x: -0.03, y: -0.012, z: s * 0.148, rx: s * -0.1 }), "casque"]), [T(lisse(bloc(0.03, 0.1, 0.24, 0.012), 1, 0.4), { x: -0.16, y: -0.005 }), "casque"]],
+  // couvre-casque plissé et bande élastique
+  royaumeuni: (P) => [[coque(0.155, -0.02, 0.004), "casque"], [T(cyl(0.162, 0.022, 16), { y: 0.06, sx: 1.09 }), P.gilet], ...[0, 1, 2, 3, 4].map((i) => [T(bloc(0.05, 0.03, 0.045, 0.01), { x: 0.13 * Math.cos(i * 1.26 + 0.4), z: 0.12 * Math.sin(i * 1.26 + 0.4), y: 0.12, ry: -i }), "casque"])],
+};
+const lunettes = (P, y, x) => [[T(bloc(0.035, 0.05, 0.17, 0.012), { x, y }), "visiere"], [T(cyl(0.157, 0.02, 16), { y, sx: 1.08 }), P.sangle]];
+const jvn = (y, x, rz) => [[T(bloc(0.05, 0.05, 0.05, 0.01), { x: x - 0.04, y: 0.125 }), 0x1c1e21], ...[-1, 1].map((s) => [T(cyl(0.024, 0.09, 10), { x, y, z: s * 0.034, rz: PI2 + rz }), 0x1c1e21]), ...[-1, 1].map((s) => [T(cyl(0.019, 0.006, 10), { x: x + 0.047 * Math.cos(rz), y: y + 0.047 * Math.sin(rz), z: s * 0.034, rz: PI2 + rz }), 0x4f8f5c])];
+export const COIFFES = {
+  casque: { nom: "Casque", f: () => [] },
+  lunettes: { nom: "Casque, masque relevé", f: (P) => lunettes(P, 0.115, 0.135) },
+  ecran: { nom: "Casque, masque baissé", f: (P) => [[T(lisse(bloc(0.05, 0.075, 0.18, 0.015), 1, 0.35), { x: 0.115, y: 0.01 }), "visiere"], [T(cyl(0.155, 0.02, 16), { y: 0.03, sx: 1.05 }), P.sangle]] },
+  ecouteurs: { nom: "Casque et écouteurs", f: () => [...[-1, 1].map((s) => [T(lisse(bloc(0.09, 0.1, 0.05, 0.015), 1, 0.4), { z: s * 0.145, y: -0.02 }), 0x2a2c28]), [F.segment([0.02, -0.05, 0.16], [0.13, -0.075, 0.05], 0.007), 0x1b1c1e], [T(bloc(0.02, 0.02, 0.03, 0.005), { x: 0.135, y: -0.075, z: 0.04 }), 0x1b1c1e]] },
+  jvn: { nom: "Vision nocturne relevée", f: () => jvn(0.205, 0.17, 0.75) },
+  jvnbaissee: { nom: "Vision nocturne baissée", f: () => jvn(0.03, 0.19, 0) },
+  beret: { nom: "Béret", nu: true, f: (P, U) => [[T(F.revolution([[0, 0.115], [0.1, 0.11], [0.158, 0.085], [0.165, 0.06], [0.128, 0.03], [0, 0.03]], 16, { lisse: true }), { rx: -PI2 + 0.2, y: 0.045, z: 0.02 }), U.beret || 0x3b4a2c], [T(cyl(0.129, 0.022, 16), { y: 0.075 }), 0x17171a], [T(bloc(0.012, 0.035, 0.03, 0.005), { x: 0.128, y: 0.115, z: -0.05 }), 0xb89b4a]] },
+  brousse: { nom: "Chapeau de brousse", nu: true, f: (P) => [[T(F.revolution([[0, 0.12], [0.1, 0.115], [0.128, 0.09], [0.134, 0.0], [0, 0.0]], 14, { lisse: true }), { rx: -PI2, y: 0.055 }), "casque"], [T(F.revolution([[0.125, 0.02], [0.235, -0.012], [0.235, -0.022], [0.12, 0.004]], 16, { lisse: true }), { rx: -PI2, y: 0.06 }), "casque"], [T(cyl(0.137, 0.022, 14), { y: 0.082 }), P.sangle]] },
+  casquette: { nom: "Casquette", nu: true, f: (P) => [[T(F.revolution([[0, 0.115], [0.09, 0.1], [0.128, 0.05], [0.13, 0.0], [0, 0.0]], 14, { lisse: true }), { rx: -PI2, y: 0.05 }), "casque"], [T(lisse(F.biseau(0.13, 0.17, 0.008, 0.016, { retraitCotes: 0.01 }), 1, 0.3), { x: 0.17, y: 0.055, rz: -0.14 }), "casque"], ...[-1, 1].map((s) => [T(lisse(bloc(0.08, 0.09, 0.045, 0.015), 1, 0.4), { z: s * 0.14, y: -0.02 }), 0x2a2c28])] },
+};
+const sac = (P, w, h, d, x, y, k) => [T(lisse(F.biseau(d, w, h, h * 0.92), 1, 0.35), { x, y }), k || "poche"];
+const croix = (x, y, z, e, rot) => [[0.03, 0.1], [0.1, 0.03]].map(([w, h]) => [T(F.boite(e, h, w), { y: -h / 2 }), 0]).map(([m], i) => [T(T(m, { ry: rot || 0 }), { x, y, z }), SANG]);
+export const SACS = {
+  assaut: { nom: "Sac d'assaut", f: (P) => [sac(P, 0.28, 0.3, 0.16, -0.2, 0.18), [T(bloc(0.05, 0.13, 0.2, 0.015), { x: -0.295, y: 0.28 }), P.gilet]] },
+  medecin: { nom: "Sac de soins", f: (P) => [sac(P, 0.34, 0.44, 0.2, -0.22, 0.1), [T(bloc(0.012, 0.15, 0.15, 0.004), { x: -0.324, y: 0.33 }), BLANC], ...croix(-0.332, 0.33, 0, 0.008), ...[-1, 1].map((s) => [T(bloc(0.12, 0.2, 0.06, 0.015), { x: -0.22, y: 0.24, z: s * 0.19 }), P.gilet]), [T(cyl(0.05, 0.32, 10), { x: -0.22, y: 0.57, rx: PI2 }), BLANC]] },
+  genie: { nom: "Sac du génie et outils", f: (P) => [sac(P, 0.36, 0.42, 0.22, -0.23, 0.08), [T(cyl(0.055, 0.4, 10), { x: -0.23, y: 0.55, rx: PI2 }), P.gilet], [T(cyl(0.016, 0.78, 8), { x: -0.36, y: 0.42, z: 0.12 }), 0x7a5c3a], [T(bloc(0.03, 0.17, 0.13, 0.01), { x: -0.365, y: 0.02, z: 0.12 }), 0x2c2f31], [T(cyl(0.012, 0.55, 8), { x: -0.355, y: 0.38, z: -0.11, rx: 0.12 }), 0x2c2f31], [T(bloc(0.03, 0.035, 0.16, 0.008), { x: -0.355, y: 0.66, z: -0.145, rx: 0.12 }), 0x9a3a24]] },
+  munitions: { nom: "Caisson à munitions", f: (P) => [sac(P, 0.36, 0.36, 0.19, -0.215, 0.14, 0x3d4430), [T(bloc(0.21, 0.035, 0.38, 0.01), { x: -0.215, y: 0.5 }), 0x2b2f24], ...[0, 1, 2, 3, 4, 5].map((i) => [T(bloc(0.035, 0.022, 0.07, 0.005), { x: -0.12 + i * 0.045, y: 0.3 - i * 0.035, z: 0.215 }), i % 2 ? 0xb0893f : 0x8c6b2f]), [T(cyl(0.05, 0.3, 10), { x: -0.33, y: 0.2, rx: PI2 }), 0x23262a]] },
+  radio: { nom: "Radio à grande antenne", f: (P) => [sac(P, 0.28, 0.32, 0.17, -0.205, 0.17), [T(bloc(0.07, 0.2, 0.17, 0.01), { x: -0.32, y: 0.33, z: -0.03 }), 0x343a2e], [T(bloc(0.05, 0.03, 0.12, 0.006), { x: -0.315, y: 0.445, z: -0.03 }), 0x1d2022], [T(cyl(0.007, 1.0, 6), { x: -0.29, y: 0.95, z: 0.09, rx: 0.05 }), 0x16181a], [T(cyl(0.016, 0.1, 8), { x: -0.29, y: 0.47, z: 0.075 }), 0x1d2022], [F.segment([-0.28, 0.42, -0.12], [-0.05, 0.53, -0.2], 0.009), 0x16181a]] },
+  eclaireur: { nom: "Sac d'éclaireur et cape", f: (P) => [sac(P, 0.25, 0.27, 0.13, -0.185, 0.17), [T(lisse(F.transition([{ x: 0, profil: F.profils.ellipse(0.55, 0.3, 14) }, { x: 0.16, profil: F.profils.ellipse(0.3, 0.2, 14, 0.05) }], { points: 14 }), 2, 0.4), { rz: PI2, x: 0.13, y: 0.43 }), "treillis"], [T(cyl(0.007, 0.55, 6), { x: -0.24, y: 0.66, z: -0.1 }), 0x16181a]] },
+  aucun: { nom: "Sans sac", f: () => [] },
+};
+const porteChargeurs = (P, x, n = 3, y = 0.2) => Array.from({ length: n }, (_, i) => [T(F.plaqueChanfreinee(0.055, 0.12, 0.085, 0.013), { x, y, z: (i - (n - 1) / 2) * 0.098 }), "poche"]);
+export const GILETS = {
+  standard: { nom: "Gilet standard", f: (P) => [[T(lisse(F.biseau(0.28, 0.33, 0.32, 0.32), 1, 0.35), { y: 0.16 }), "gilet"], ...porteChargeurs(P, 0.16)] },
+  // bretelles fines et petit panneau de poitrine : le ventre et les flancs restent en uniforme
+  leger: { nom: "Harnais léger", f: (P) => [...[-1, 1].flatMap((s) => [[T(bloc(0.02, 0.24, 0.04, 0.006), { x: 0.115, y: 0.42, z: s * 0.095 }), "sangle"], [T(bloc(0.02, 0.4, 0.04, 0.006), { x: -0.117, y: 0.34, z: s * 0.085, rx: s * 0.12 }), "sangle"], [T(bloc(0.25, 0.02, 0.04, 0.006), { x: 0, y: 0.532, z: s * 0.095 }), "sangle"]]),
+    [T(bloc(0.03, 0.13, 0.27, 0.01), { x: 0.118, y: 0.29 }), "gilet"], ...porteChargeurs(P, 0.145, 3, 0.235), [T(F.prisme(0.186, 0.028, 14), { y: 0.27, sx: 0.67 }), "sangle"]] },
+  lourd: { nom: "Gilet lourd", f: (P) => [[T(lisse(F.biseau(0.31, 0.37, 0.4, 0.4), 1, 0.3), { y: 0.12 }), "gilet"], [T(bloc(0.05, 0.2, 0.22, 0.02), { x: 0.16, y: 0.38 }), "gilet"], ...porteChargeurs(P, 0.18, 4, 0.13), [T(lisse(F.prisme(0.15, 0.08, 12), 1, 0.3), { y: 0.49, sx: 0.95, sz: 1.05 }), "gilet"], [T(bloc(0.03, 0.18, 0.17, 0.02), { x: 0.13, y: -0.02 }), "gilet"]] },
+};
+export const EPAULES = {
+  aucune: { nom: "Sans", f: () => [] },
+  plaques: { nom: "Épaulières", f: () => [[T(lisse(F.boite(0.17, 0.15, 0.16), 2, 0.4), { y: -0.09 }), "gilet"]] },
+};
+// drapeaux simplifiés : bandes [couleur, largeur] ou dessins
+const patch = (pieces) => pieces.flatMap((p) => [-1].map((s) => [T(F.boite(p[2], p[3], 0.006), { x: p[0], y: p[1] - p[3] / 2, z: s * (0.077 + (p[5] || 0)) }), p[4]]));
+const DRAPEAUX = {
+  usa: [[0, -0.12, 0.085, 0.055, 0xe8e6df], ...[0, 1, 2, 3].map((i) => [0, -0.1 - i * 0.0143, 0.085, 0.0075, SANG, 0.002]), [0.024, -0.108, 0.037, 0.03, 0x26365f, 0.004]],
+  france: [[0.028, -0.12, 0.028, 0.055, 0x24407f], [0, -0.12, 0.028, 0.055, 0xe8e6df], [-0.028, -0.12, 0.028, 0.055, SANG]],
+  allemagne: [[0, -0.102, 0.085, 0.0185, 0x17171a], [0, -0.12, 0.085, 0.0185, SANG], [0, -0.138, 0.085, 0.0185, 0xd9a520]],
+  royaumeuni: [[0, -0.12, 0.085, 0.055, 0x24346b], [0, -0.12, 0.085, 0.02, 0xe8e6df, 0.002], [0, -0.12, 0.022, 0.055, 0xe8e6df, 0.002], [0, -0.12, 0.085, 0.011, SANG, 0.004], [0, -0.12, 0.012, 0.055, SANG, 0.004]],
+};
+// brassard autour du bras gauche
+const brassard = (c, y = -0.12, h = 0.07) => [T(cyl(0.071, h, 12), { y }), c];
+export const INSIGNES = {
+  drapeau: { nom: "Drapeau du pays", f: (P, U) => (U.drapeau ? patch(DRAPEAUX[U.drapeau]) : [brassard(0x6fae62, -0.11, 0.03)]) },
+  medical: { nom: "Brassard médical", f: () => [brassard(BLANC), ...[[0.016, 0.05], [0.05, 0.016]].map(([w, h]) => [T(F.boite(w, h, 0.008), { y: -0.12 - h / 2, z: -0.071 }), SANG])] },
+  chef: { nom: "Brassard de chef", f: () => [brassard(0xc79a35), brassard(0x2a2c28, -0.12, 0.016)] },
+  aucun: { nom: "Sans insigne", f: () => [] },
+};
+export const EMPLACEMENTS = { coiffe: { nom: "Coiffe", choix: COIFFES }, sac: { nom: "Sac", choix: SACS }, gilet: { nom: "Gilet", choix: GILETS }, epaules: { nom: "Épaulières", choix: EPAULES }, insigne: { nom: "Insigne", choix: INSIGNES } };
+
+// ---------------------------------------------------------------- équipement par rôle
+export const ROLES = {
+  leader: { nom: "Chef d'escouade", t: { coiffe: "ecouteurs", sac: "radio", gilet: "standard", epaules: "aucune", insigne: "chef" } },
+  medic: { nom: "Médecin", t: { coiffe: "casque", sac: "medecin", gilet: "leger", epaules: "aucune", insigne: "medical" } },
+  engineer: { nom: "Génie", t: { coiffe: "ecran", sac: "genie", gilet: "standard", epaules: "aucune", insigne: "drapeau" } },
+  gunner: { nom: "Mitrailleur", t: { coiffe: "lunettes", sac: "munitions", gilet: "lourd", epaules: "plaques", insigne: "drapeau" } },
+  recon: { nom: "Éclaireur", t: { coiffe: "brousse", sac: "eclaireur", gilet: "leger", epaules: "aucune", insigne: "drapeau" } },
+  rifleman: { nom: "Fusilier", t: { coiffe: "lunettes", sac: "assaut", gilet: "standard", epaules: "aucune", insigne: "drapeau" } },
+  grenadier: { nom: "Grenadier", t: { coiffe: "jvn", sac: "assaut", gilet: "lourd", epaules: "aucune", insigne: "drapeau" } },
+};
+// casques variés du jeu (look.head) pour les simples soldats
+const PAR_TETE = ["casque", "ecran", "lunettes", "ecouteurs", "brousse", "jvn", "casque", "ecran", "jvnbaissee"];
+const parDefaut = (role) => (ROLES[role] || (role === "corpsman" ? ROLES.medic : role === "officer" ? ROLES.leader : ROLES.rifleman)).t;
+// Tenue d'une unité : réglages du joueur (par rôle) puis équipement prévu pour le rôle
+export function tenueDe(u, reglages) {
+  const role = ROLES[u.role] ? u.role : u.role === "corpsman" ? "medic" : u.role === "officer" ? "leader" : "rifleman", t = { uniforme: "dropnauts", ...parDefaut(role) };
+  if (u.side === "hostile") { t.insigne = role === "medic" ? "medical" : "aucun"; const l = u.look || {}; t.coiffe = role === "rifleman" ? ["casque", "casque", "ecran", "casque", "lunettes"][(l.head || 0) % 5] : t.coiffe; return t; }
+  if (role === "rifleman" && u.look?.head != null) t.coiffe = PAR_TETE[u.look.head % PAR_TETE.length];
+  if (u.look?.pads) t.epaules = "plaques";
+  const r = reglages?.[role]; if (r) for (const k in r) if (k === "uniforme" ? UNIFORMES[r[k]] : EMPLACEMENTS[k]?.choix[r[k]]) t[k] = r[k];
+  return t;
+}
+
+// ---------------------------------------------------------------- formes d'une pièce : liste [maillage, couleur ou « M »]
+export function pieceTenue(cle, P, U) {
+  const [quoi, nom] = cle.split("."), P2 = Object.fromEntries(Object.entries(P).map(([k, v]) => [k, v]));
+  const l = quoi === "forme" ? casques[nom](P2) : EMPLACEMENTS[quoi].choix[nom].f(P2, U);
+  return l.map(([m, c]) => [m, typeof c === "string" && c !== M ? P[c] : c]);
+}
+// Pièces à dessiner pour une tenue : [clé, os]
+export function morceauxTenue(t) {
+  const U = UNIFORMES[t.uniforme], o = [];
+  if (!COIFFES[t.coiffe].nu) o.push(["forme." + U.casque, "tete"]);
+  if (t.coiffe !== "casque") o.push(["coiffe." + t.coiffe, "tete"]);
+  if (t.sac !== "aucun") o.push(["sac." + t.sac, "poitrine"]);
+  o.push(["gilet." + t.gilet, "poitrine"]);
+  if (t.epaules !== "aucune") o.push(["epaules." + t.epaules, "brasD"], ["epaules." + t.epaules, "brasG"]);
+  if (t.insigne !== "aucun") o.push(["insigne." + t.insigne, "brasG"]);
+  return o;
+}
+export const paletteDe = (base, U) => { const P = { ...base, ...U.c }; if (U.motif) P.treillis = M; return P; };

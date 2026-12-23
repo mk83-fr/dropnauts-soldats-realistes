@@ -2,23 +2,39 @@
 // Les jambes viennent de demarche.js ; les mains suivent celles du jeu (arme, rechargement, grenade, pioche, caisse…).
 // Indépendant de la version de Three.js : les classes sont récupérées sur les objets du jeu.
 import * as F from "./formes.js?v=1.0.0";
+import { BANDE, TAILLE } from "./tenues.js?v=1.2.0";
 
 // ---------------------------------------------------------------- couleurs (sRGB → linéaire, comme le jeu)
 const lin = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map((v) => Math.pow(v / 255, 2.2));
 export const PALETTE = { treillis: 0x5d6448, treillisSombre: 0x454a36, gilet: 0x3e4832, poche: 0x4a5439, casque: 0x4c5638, peau: 0xc49072, botte: 0x2b2620, arme: 0x22252a, armeClair: 0x3a3e44, sangle: 0x2f2c25, gants: 0x2c2a26, visiere: 0x1a1d22 };
 
-// maillages colorés : liste de [maillage formes, couleur] → géométrie unique avec couleurs par sommet
-function geometrie(C, morceaux) {
-  const pos = [], nor = [], col = [], idx = [];
-  for (const [m, hex] of morceaux) {
-    const o = pos.length / 3, c = lin(hex);
-    for (let i = 0; i < m.pos.length; i += 3) { pos.push(m.pos[i], m.pos[i + 1], m.pos[i + 2]); nor.push(m.nor[i], m.nor[i + 1], m.nor[i + 2]); const k = 0.92 + 0.08 * Math.sin(i * 0.37); col.push(c[0] * k, c[1] * k, c[2] * k); }
-    for (const i of m.idx) idx.push(i + o);
-  }
+// maillages colorés : liste de [maillage formes, couleur ou « M » (tissu camouflé)] → géométrie unique avec couleurs par sommet.
+// Avec un motif, chaque face est dépliée à plat sur l'image ; les pièces unies pointent sur la bande blanche du bas.
+export function geometrie(C, morceaux, avecMotif = false) {
+  const pos = [], nor = [], col = [], uv = [], idx = [], UNI = BANDE / TAILLE / 2, ECH = 1.05, H0 = BANDE / TAILLE + 0.02;
+  morceaux.forEach(([m, hex], q) => {
+    const o = pos.length / 3;
+    if (hex !== "M") {
+      const c = lin(hex);
+      for (let i = 0; i < m.pos.length; i += 3) { pos.push(m.pos[i], m.pos[i + 1], m.pos[i + 2]); nor.push(m.nor[i], m.nor[i + 1], m.nor[i + 2]); const k = 0.92 + 0.08 * Math.sin(i * 0.37); col.push(c[0] * k, c[1] * k, c[2] * k); uv.push(0.5, UNI); }
+      for (const i of m.idx) idx.push(i + o);
+      return;
+    }
+    const min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9]; for (let i = 0; i < m.pos.length; i++) { const k = i % 3; min[k] = Math.min(min[k], m.pos[i]); max[k] = Math.max(max[k], m.pos[i]); }
+    const cale = (k, v, bas) => { const l = Math.min(0.85, (max[k] - min[k]) * ECH), jeu = (bas ? 1 - H0 : 1) - l - 0.01, d = Math.max(0, jeu) * ((Math.sin(q * 12.9 + k * 7.3 + l * 91) * 0.5 + 0.5)); return (bas ? H0 : 0.005) + d + Math.min(l, (v - min[k]) * ECH); };
+    for (let t = 0; t < m.idx.length; t += 3) {
+      const a = [0, 1, 2].map((k) => m.idx[t + k] * 3), p = a.map((i) => [m.pos[i], m.pos[i + 1], m.pos[i + 2]]);
+      const e = [p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]], f = [p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]];
+      const nx = Math.abs(e[1] * f[2] - e[2] * f[1]), ny = Math.abs(e[2] * f[0] - e[0] * f[2]), nz = Math.abs(e[0] * f[1] - e[1] * f[0]);
+      const [ax, ay] = nx >= ny && nx >= nz ? [2, 1] : ny >= nz ? [2, 0] : [0, 1];
+      for (let k = 0; k < 3; k++) { pos.push(...p[k]); nor.push(m.nor[a[k]], m.nor[a[k] + 1], m.nor[a[k] + 2]); col.push(1, 1, 1); uv.push(cale(ax, p[k][ax], false), cale(ay, p[k][ay], true)); idx.push(o + t + k); }
+    }
+  });
   const g = new C.Geometry();
   g.setAttribute("position", new C.Attribute(new Float32Array(pos), 3));
   g.setAttribute("normal", new C.Attribute(new Float32Array(nor), 3));
   g.setAttribute("color", new C.Attribute(new Float32Array(col), 3));
+  if (avecMotif) g.setAttribute("uv", new C.Attribute(new Float32Array(uv), 2));
   g.setIndex(idx);
   return g;
 }
@@ -34,21 +50,17 @@ function pieces(P) {
   const D = DIM;
   const torse = [
     [T(lisse(F.biseau(0.2, 0.3, 0.16, 0.16)), { y: -0.06 }), P.treillisSombre],                                  // bassin
-    [T(lisse(F.transition([{ x: 0.08, profil: F.profils.ellipse(0.3, 0.18, 14) }, { x: 0.3, profil: F.profils.ellipse(0.36, 0.22, 14) }, { x: 0.5, profil: F.profils.ellipse(0.36, 0.22, 14) }], { points: 14 }), 1, 0.3), { rz: PI2, x: 0, y: 0 }), P.treillis],  // tronc (le long de y)
-    [T(lisse(F.biseau(0.28, 0.33, 0.32, 0.32), 1, 0.35), { y: 0.16 }), P.gilet],                                     // gilet pare-balles
-    [T(F.plaqueChanfreinee(0.06, 0.1, 0.09, 0.015), { x: 0.16, y: 0.2, z: -0.1 }), P.poche], [T(F.plaqueChanfreinee(0.06, 0.1, 0.09, 0.015), { x: 0.16, y: 0.2, z: 0.0 }), P.poche], [T(F.plaqueChanfreinee(0.06, 0.1, 0.09, 0.015), { x: 0.16, y: 0.2, z: 0.1 }), P.poche],
-    [T(lisse(F.biseau(0.16, 0.28, 0.3, 0.26), 1, 0.4), { x: -0.2, y: 0.18 }), P.poche],                              // sac
-    [T(F.boite(0.36, 0.05, 0.34), { y: 0.02 }), P.sangle],                                                         // ceinturon
+    [T(lisse(F.transition([{ x: 0.02, profil: F.profils.ellipse(0.3, 0.2, 14, -0.1) }, { x: 0.3, profil: F.profils.ellipse(0.36, 0.24, 14, -0.12) }, { x: 0.5, profil: F.profils.ellipse(0.36, 0.22, 14, -0.11) }], { points: 14 }), 1, 0.3), { rz: PI2, x: 0, y: 0 }), P.treillis],  // tronc (le long de y)
+    [T(F.prisme(0.178, 0.045, 14), { y: 0.03, sx: 0.72 }), P.sangle],                                                         // ceinturon
     [T(membre(0.045, 0.05, 0.09), { y: D.cou + 0.04 }), P.peau],                                // cou (repère de la poitrine)
   ];
   // la poitrine est le repère : y = 0 au bassin du jeu (0,82 m) ; tête en os séparé
   const tete = [
     [T(lisse(F.biseau(0.2, 0.19, 0.22, 0.22), 2, 0.5), { y: -0.1 }), P.peau],
-    [T(F.revolution([[0, 0.17], [0.09, 0.15], [0.135, 0.09], [0.145, 0.03], [0.14, -0.005], [0.0, -0.005]], 14, { lisse: true }), { rx: -PI2, y: 0.03 }), P.casque],   // casque
-    [T(F.boite(0.05, 0.05, 0.13), { x: 0.1, y: 0.02 }), P.visiere],                                                // lunettes / visière
+    ...[-1, 1].flatMap((z) => [[T(F.boite(0.008, 0.016, 0.034), { x: 0.099, y: 0.0, z: z * 0.042 }), 0x2a211c], [T(F.boite(0.01, 0.01, 0.046), { x: 0.099, y: 0.022, z: z * 0.043 }), 0x5a4030]]), [T(F.boite(0.026, 0.045, 0.026), { x: 0.104, y: -0.038 }), P.peau], [T(F.boite(0.006, 0.008, 0.05), { x: 0.099, y: -0.062 }), 0x7d4f3f],   // yeux, nez, bouche
     [T(F.boite(0.02, 0.1, 0.21), { y: -0.09 }), P.sangle],                                                          // jugulaire
   ];
-  const brasH = [[membre(0.062, 0.052, D.bras), P.treillis], [T(lisse(F.boite(0.14, 0.13, 0.14), 1, 0.4), { y: -0.07 }), P.poche]];
+  const brasH = [[membre(0.062, 0.052, D.bras), P.treillis], [T(lisse(F.boite(0.14, 0.13, 0.14), 1, 0.4), { y: -0.07 }), P.treillis]];
   const avantBras = [[membre(0.052, 0.04, D.avantBras - 0.04), P.treillisSombre], [T(membre(0.04, 0.035, 0.04), { y: -D.avantBras + 0.05 }), P.gants]];
   const main = [[T(lisse(F.boite(0.07, 0.09, 0.08), 2, 0.4), { y: -0.07 }), P.gants], [T(membre(0.016, 0.014, 0.05), { x: 0.035, y: -0.04, rz: 0.6 }), P.gants]];
   const cuisse = [[membre(0.078, 0.06, D.cuisse), P.treillis], [T(F.plaqueChanfreinee(0.06, 0.12, 0.08, 0.02), { z: 0.075, y: -0.22 }), P.poche]];
@@ -57,8 +69,8 @@ function pieces(P) {
   return { torse, tete, brasH, avantBras, main, cuisse, tibia, pied };
 }
 
-// Géométries d'une palette : { torse, tete, brasH, avantBras, main, cuisse, tibia, pied }
-export function geometries(C, P) { const pc = pieces(P), g = {}; for (const k of Object.keys(pc)) g[k] = geometrie(C, pc[k]); return g; }
+// Géométries du corps d'une palette : { torse, tete, brasH, avantBras, main, cuisse, tibia, pied }
+export function geometries(C, P, avecMotif) { const pc = pieces(P), g = {}; for (const k of Object.keys(pc)) g[k] = geometrie(C, pc[k], avecMotif); return g; }
 // Jambes unies des colons : la couleur vient de chaque colon (pantalon, bas de jambe, chaussures)
 export function geometriesColon(C) {
   const B = 0xffffff;

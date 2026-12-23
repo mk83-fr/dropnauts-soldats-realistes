@@ -8,7 +8,7 @@ export const doux = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 
 const borne = (v, a, b) => (v < a ? a : v > b ? b : v);
 const vers = (a, b, k) => a + (b - a) * Math.min(1, k);
 const PI2 = Math.PI * 2;
-const pied = () => ({ x: 0, y: JAMBE.cheville, z: 0, tangage: 0, lacet: 0, hx: 0, hy: 0, hz: 0, kx: 0, ky: 0, kz: 0 });
+const pied = () => ({ x: 0, y: JAMBE.cheville, z: 0, tangage: 0, lacet: 0, sol: 0, hx: 0, hy: 0, hz: 0, kx: 0, ky: 0, kz: 0 });
 
 export function nouvelleDemarche(id = 0) {
   return { ph: ((id * 0.618) % 1), v: 0, av: 0, co: 0, m: 0, course: 0, tourne: 0, px: null, pz: null, lacet: 0,
@@ -65,8 +65,9 @@ export function resoudre(l1, l2, hx, hy, hz, ax, ay, az, px, py, pz, o) {
 const ASSIS = new Set(["eat", "sit", "swing", "warm", "watch", "gunSit"]);
 const CIBLE = [pied(), pied()];
 
-// Pose complète des jambes. b = corps du jeu ; sol = hauteur du sol dans le repère du corps.
-export function poserJambes(G, u, b, dt, temps, sol) {
+// Pose complète des jambes. b = corps du jeu ; sol = hauteur du sol dans le repère du corps ;
+// terrain(x, z) = hauteur du sol sous un point du repère du corps (null sur terrain plat).
+export function poserJambes(G, u, b, dt, temps, sol, terrain = null) {
   const an = u.anim || {}, actW = an.actW || 0, rx = u.mesh.rotation.x;
   const m = G.m, course = G.course, appui = lerp(0.62, 0.37, course), A = (G.L || 0.62) * appui * 0.5;
   const couche = u.dead || u.downed || u.carriedBy || u.mounted || (u.prone || 0) > 0.25 || Math.abs(rx) > 0.35 || (an.vault || 0) > 0.05;
@@ -92,7 +93,12 @@ export function poserJambes(G, u, b, dt, temps, sol) {
       const zz = cote * lerp(0.075, 0.05, course);
       x = lerp(x, T0.x * av, m); z = lerp(z, zz + T0.x * co, m); y = lerp(y, T0.y, m); a = lerp(a, T0.a * Math.max(0.25, Math.abs(av)) * (av < -0.2 ? 0.5 : 1), m); lac = lerp(lac, cote * 0.07, m);
     }
-    f.x = x; f.y = sol + JAMBE.cheville + y; f.z = z; f.tangage = a; f.lacet = lac;
+    let s = sol;
+    if (terrain && !couche) {                                       // pente : chaque pied trouve son propre sol et s'incline avec lui
+      s = terrain(x, z, sol); const p = Math.atan2(terrain(x + 0.13, z, s) - terrain(x - 0.11, z, s), 0.24);
+      a += borne(p, -0.55, 0.55) * (1 - doux(y / 0.12));
+    }
+    f.sol = s; f.x = x; f.y = s + JAMBE.cheville + y; f.z = z; f.tangage = a; f.lacet = lac;
   }
   // bassin : la jambe d'appui le porte (pendule), petit rebond en course, flexion au travail
   let h = JAMBE.hanche - 0.008 * (1 - m) - lerp(0, 0.045, course) * m; const Lm = JAMBE.cuisse + JAMBE.tibia - 0.006;
@@ -111,8 +117,8 @@ export function poserJambes(G, u, b, dt, temps, sol) {
     const hz = cote * JAMBE.ecart * Math.cos(vrille) + balance, hx = cote * JAMBE.ecart * Math.sin(vrille), hy = H;
     if (G.pose > 0.01) {
       // cuisse donnée par le jeu, tibia vers le sol
-      const s0 = sol + JAMBE.cheville, kx = JAMBE.cuisse * Math.sin(th), ky = H - JAMBE.cuisse * Math.cos(th); let ax, ay = s0, at = 0;
-      if (Math.abs(th) < 0.5 && H - sol > 0.66) ax = 0.76 * Math.sin(th);
+      const s0 = f.sol + JAMBE.cheville, kx = JAMBE.cuisse * Math.sin(th), ky = H - JAMBE.cuisse * Math.cos(th); let ax, ay = s0, at = 0;
+      if (Math.abs(th) < 0.5 && H - f.sol > 0.66) ax = 0.76 * Math.sin(th);
       else { const dy = ky - s0; if (dy >= JAMBE.tibia) { ax = kx; ay = ky - JAMBE.tibia; } else { const e = Math.sqrt(Math.max(0, JAMBE.tibia ** 2 - dy * dy)), as = ASSIS.has(an.act); ax = as ? kx + e * 0.95 : kx - e; if (!as) at = -1.1 * doux(e / 0.3); } }
       const w = G.pose; f.x = lerp(f.x, ax, w); f.y = lerp(f.y, ay, w); f.z = lerp(f.z, cote * 0.11, w); f.tangage = lerp(f.tangage, at, w);
     }
