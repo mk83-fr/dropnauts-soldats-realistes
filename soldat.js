@@ -2,7 +2,7 @@
 // Les jambes viennent de demarche.js ; les mains suivent celles du jeu (arme, rechargement, grenade, pioche, caisse…).
 // Indépendant de la version de Three.js : les classes sont récupérées sur les objets du jeu.
 import * as F from "./formes.js?v=1.0.0";
-import { BANDE, TAILLE } from "./tenues.js?v=1.3.0";
+import { BANDE, TAILLE } from "./tenues.js?v=1.4.0";
 
 // ---------------------------------------------------------------- couleurs (sRGB → linéaire, comme le jeu)
 const lin = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map((v) => Math.pow(v / 255, 2.2));
@@ -70,7 +70,7 @@ function pieces(P) {
 }
 
 // Géométries du corps d'une palette (U.corps : formes ajoutées par une tenue complète) : { torse, tete, brasH, avantBras, main, cuisse, tibia, pied }
-export function geometries(C, P, avecMotif, U) { const pc = pieces(P), g = {}; if (U?.corps) for (const k in U.corps) pc[k] = [...pc[k], ...U.corps[k](P)]; for (const k of Object.keys(pc)) g[k] = geometrie(C, pc[k], avecMotif); return g; }
+export function geometries(C, P, avecMotif, U) { const pc = pieces(P), g = {}; if (U?.corps) for (const k in U.corps) pc[k] = [...pc[k], ...U.corps[k](P, U)]; for (const k of Object.keys(pc)) g[k] = geometrie(C, pc[k], avecMotif); return g; }
 // Jambes unies des colons : la couleur vient de chaque colon (pantalon, bas de jambe, chaussures)
 export function geometriesColon(C) {
   const B = 0xffffff;

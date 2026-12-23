@@ -1,4 +1,4 @@
-# Soldats réalistes / Realistic Soldiers (mod Dropnauts) — v1.3.0
+# Soldats réalistes / Realistic Soldiers (mod Dropnauts) — v1.4.0
 
 Mouvements réalistes pour les **soldats, les Dropnauts et les colons**.
 
@@ -6,6 +6,12 @@ Mouvements réalistes pour les **soldats, les Dropnauts et les colons**.
 - **Soldats et Dropnauts** : corps articulé complet. Les mains tiennent la vraie arme du jeu (rechargement, grenade, pioche, caisse).
 - **Colons et civils** : ils gardent leurs vêtements, sacs et outils, avec des jambes articulées et des bras qui se balancent ; assis, à genoux et au travail, les pieds se posent au sol.
 - Le comportement (déplacements, tirs, collisions) reste celui du jeu.
+
+## 1.4.0
+- **Tenues par spécialité** : chaque tenue complète et chaque pièce de métier n'est proposée qu'au type de soldat concerné.
+- **Tireur d'élite** : filet complet, veste de filet, cape légère.
+- **Camouflage au choix** pour toutes les tenues : d'origine, forêt, jungle, désert, neige, ville, nuit.
+- **Génie** : démineur, sapeur d'assaut, soudeur, mécanicien, protection chimique.
 
 ## 1.3.0
 - **Tenues complètes** : tireur camouflé (filet et fils de jute), démineur, forces spéciales, protection chimique, hiver.

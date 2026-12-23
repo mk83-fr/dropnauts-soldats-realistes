@@ -1,6 +1,6 @@
 // Le Vestiaire : un bâtiment (un seul par site) ; un clic dessus ouvre le menu qui habille les soldats, type par type.
-import { geometries, geometrie, squelette, poserHaut, PALETTE, DIM } from "./soldat.js?v=1.3.0";
-import { UNIFORMES, EMPLACEMENTS, ROLES, TAILLE, BANDE, motif, paletteDe, pieceTenue, morceauxTenue } from "./tenues.js?v=1.3.0";
+import { geometries, geometrie, squelette, poserHaut, PALETTE, DIM } from "./soldat.js?v=1.4.0";
+import { UNIFORMES, CAMOS, fiche, idTenue, EMPLACEMENTS, ROLES, permis, choixPour, valider, TAILLE, BANDE, motif, paletteDe, pieceTenue, morceauxTenue } from "./tenues.js?v=1.4.0";
 
 export const KIND = "mickael.soldats:vestiaire";
 const CLE = "soldatsRealistes.tenues";
@@ -8,7 +8,7 @@ const francais = () => { try { return (JSON.parse(localStorage.getItem("megaship
 const EN = {
   "Vestiaire": "Locker room", "Uniforme": "Uniform", "Équipement": "Gear", "Face / dos": "Front / back", "Même uniforme pour tous": "Same uniform for all", "Équipement prévu": "Default gear", "Fermer": "Close", "Glisser pour tourner, molette pour zoomer": "Drag to turn, wheel to zoom", "précédent": "previous", "suivant": "next",
   "Vert olive d'origine": "Original olive green", "États-Unis": "United States", "Camouflage multi-environnement": "Multi-terrain camouflage", "Camouflage Centre-Europe": "Central Europe camouflage", "Allemagne": "Germany", "Royaume-Uni": "United Kingdom", "Camouflage à coups de pinceau": "Brush-stroke camouflage",
-  "Tenues complètes": "Full outfits", "Uniformes": "Uniforms", "Tireur camouflé": "Ghillie sniper", "Démineur": "Bomb disposal", "Forces spéciales": "Special forces", "Protection chimique": "Chemical protection", "Hiver": "Winter",
+  "Tenues complètes": "Full outfits", "Uniformes": "Uniforms", "Filet complet": "Full ghillie", "Veste de filet": "Ghillie jacket", "Camouflage": "Camouflage", "D'origine": "Original", "Forêt": "Forest", "Jungle": "Jungle", "Désert": "Desert", "Neige": "Snow", "Ville": "Urban", "Nuit": "Night", "Cape légère": "Light cape", "Sapeur d'assaut": "Assault sapper", "Soudeur": "Welder", "Mécanicien": "Mechanic", "Masque de soudeur": "Welding mask", "Casque de chantier": "Hard hat", "Ceinture à outils": "Tool belt", "Tireur d'élite": "Sniper", "Démineur": "Bomb disposal", "Forces spéciales": "Special forces", "Protection chimique": "Chemical protection", "Hiver": "Winter",
   "Visage": "Face", "Ceinture": "Belt", "Visage nu": "Bare face", "Cagoule": "Balaclava", "Foulard tête de mort": "Skull scarf", "Foulard": "Scarf", "Masque à gaz": "Gas mask", "Lunettes de soleil": "Sunglasses", "Barbe": "Beard", "Peinture de camouflage": "Face paint",
   "Ceinture simple": "Plain belt", "Pistolet à l'étui": "Holstered pistol", "Couteau": "Knife", "Grenades": "Grenades", "Gourde": "Canteen", "Sacoches de chargeurs": "Magazine pouches", "Pistolet, couteau, grenades": "Pistol, knife, grenades",
   "Bonnet": "Beanie", "Capuche": "Hood", "Voile de filet": "Ghillie veil", "Casque de démineur": "Bomb disposal helmet", "Bouteilles d'air": "Air tanks", "Sans gilet": "No vest",
@@ -66,7 +66,7 @@ const STYLE = `#srv{position:fixed;inset:0;margin:auto;width:min(1120px,94vw);he
 export function installer(api, etat, acces, noter) {
   const FR = francais(), t = (s) => (FR ? s : EN[s] || s);
   // réglages gardés d'une partie à l'autre
-  try { const s = JSON.parse(localStorage.getItem(CLE) || "{}"); for (const r in ROLES) for (const k in s[r] || {}) if (k === "uniforme" ? UNIFORMES[s[r][k]] : EMPLACEMENTS[k]?.choix[s[r][k]]) (etat.tenues[r] ||= {})[k] = s[r][k]; } catch (_) {}
+  try { const s = JSON.parse(localStorage.getItem(CLE) || "{}"); for (const r in ROLES) if (s[r]) etat.tenues[r] = valider(s[r], r); } catch (_) {}
   const enregistrer = () => { try { localStorage.setItem(CLE, JSON.stringify(etat.tenues)); } catch (_) {} etat.rhabiller(); };
   try {
     api.registerRecipe(KIND, recette());
@@ -87,9 +87,9 @@ export function installer(api, etat, acces, noter) {
     return (A = { C, RT, sc, cam, Mesh, geo: new Map(), rt: null });
   }
   function mannequin(a, te) {
-    const U = UNIFORMES[te.uniforme], P = paletteDe(PALETTE, U), mt = acces.materiau(te.uniforme), camo = mt !== a.C.materiau; if (!camo) for (const k in P) if (P[k] === "M") P[k] = PALETTE[k];
-    const forme = (k, f) => { const c = te.uniforme + camo + k; let g = a.geo.get(c); if (!g) a.geo.set(c, (g = f())); return g; };
-    const corps = a.geo.get(te.uniforme + camo) || geometries(a.C, P, camo, U); a.geo.set(te.uniforme + camo, corps);
+    const id = idTenue(te), U = fiche(id), P = paletteDe(PALETTE, U), mt = acces.materiau(id), camo = mt !== a.C.materiau; if (!camo) for (const k in P) if (P[k] === "M") P[k] = PALETTE[k];
+    const forme = (k, f) => { const c = id + camo + k; let g = a.geo.get(c); if (!g) a.geo.set(c, (g = f())); return g; };
+    const corps = a.geo.get(id + camo) || geometries(a.C, P, camo, U); a.geo.set(id + camo, corps);
     const M = (g) => new a.Mesh(g, mt), gr = new a.C.Group(), { os, morceaux } = squelette(a.C);
     for (const [k, o] of morceaux) o.add(M(corps[k])); for (const [k, o] of morceauxTenue(te)) os[o].add(M(forme(k, () => geometrie(a.C, pieceTenue(k, P, U), camo))));
     poserHaut(os, [[0.12, -0.02, 0.27], [0.12, -0.02, -0.27]], { regard: 0.1 });
@@ -119,8 +119,8 @@ export function installer(api, etat, acces, noter) {
 
   // ---------------------------------------------------------- menu
   let P = null; const R = Object.keys(ROLES), vignettes = {};
-  function vignette(u) {
-    if (vignettes[u]) return vignettes[u]; const U = UNIFORMES[u]; if (!U.motif) return (vignettes[u] = "background:#" + (U.c.treillis || 0x5d6448).toString(16).padStart(6, "0"));
+  function vignette(u, U = UNIFORMES[u]) {
+    if (vignettes[u]) return vignettes[u]; if (!U.motif) return (vignettes[u] = "background:#" + (U.c.treillis || 0x5d6448).toString(16).padStart(6, "0"));
     const o = document.createElement("canvas"), c = document.createElement("canvas"); o.width = o.height = TAILLE; o.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(motif(U.motif)), TAILLE, TAILLE), 0, 0);
     c.width = 168; c.height = 108; c.getContext("2d").drawImage(o, 0, BANDE, 280, 180, 0, 0, 168, 108); return (vignettes[u] = `background-image:url(${c.toDataURL()})`);
   }
@@ -135,23 +135,24 @@ export function installer(api, etat, acces, noter) {
   }
   function maj() {
     const te = tenue(P.role), q = (s) => P.el.querySelectorAll(s);
-    P.el.querySelector(".nom").innerHTML = `<b>${t(ROLES[P.role].nom)}</b>${t(UNIFORMES[te.uniforme].nom)}`;
-    for (const b of q("[data-r]")) b.setAttribute("aria-pressed", b.dataset.r === P.role); for (const b of q("[data-u]")) b.setAttribute("aria-pressed", b.dataset.u === te.uniforme);
+    P.el.querySelector(".nom").innerHTML = `<b>${t(ROLES[P.role].nom)}</b>${t(UNIFORMES[te.uniforme].nom)}${CAMOS[te.camo]?.motif ? ", " + t(CAMOS[te.camo].nom).toLowerCase() : ""}`; for (const b of q("[data-c]")) b.setAttribute("aria-pressed", b.dataset.c === (te.camo || "origine"));
+    for (const b of q("[data-r]")) b.setAttribute("aria-pressed", b.dataset.r === P.role); for (const b of q("[data-u]")) { b.setAttribute("aria-pressed", b.dataset.u === te.uniforme); b.style.display = permis(UNIFORMES[b.dataset.u], P.role) ? "" : "none"; }
     for (const o of q("output")) o.textContent = t(EMPLACEMENTS[o.dataset.o].choix[te[o.dataset.o]].nom);
     redessiner();
   }
   // une tenue complète pose aussi tout l'équipement ; revenir à un uniforme simple rend l'équipement du rôle
-  function habiller(r, u) { const a = UNIFORMES[tenue(r).uniforme]?.complet, n = UNIFORMES[u].complet; etat.tenues[r] = n ? { uniforme: u, ...n } : a ? { uniforme: u } : { ...etat.tenues[r], uniforme: u }; }
+  function habiller(r, u) { if (!permis(UNIFORMES[u], r)) return; const a = UNIFORMES[tenue(r).uniforme]?.complet, n = UNIFORMES[u].complet, camo = (n && etat.tenues[r]?.camo) || "origine"; etat.tenues[r] = n ? { uniforme: u, camo, ...n } : a ? { uniforme: u, camo } : { ...etat.tenues[r], uniforme: u, camo }; }
   function clic(e) {
     const b = e.target.closest("button"); if (!b || !P) return; const d = b.dataset, te = tenue(P.role); try { window.__game?.sound?.click?.(); } catch (_) {}
     if (d.x) return fermer();
     if (d.r) P.role = d.r;
     else if (d.u) habiller(P.role, d.u);
-    else if (d.s) { const l = Object.keys(EMPLACEMENTS[d.s].choix); (etat.tenues[P.role] ||= {})[d.s] = l[(l.indexOf(te[d.s]) + +d.d + l.length) % l.length]; if (d.s === "sac") P.vue.vise = Math.PI - 0.6; else if (d.s !== "epaules") P.vue.vise = -0.6; }
+    else if (d.c) (etat.tenues[P.role] ||= {}).camo = d.c;
+    else if (d.s) { const l = choixPour(d.s, P.role); (etat.tenues[P.role] ||= {})[d.s] = l[(l.indexOf(te[d.s]) + +d.d + l.length) % l.length]; if (d.s === "sac") P.vue.vise = Math.PI - 0.6; else if (d.s !== "epaules") P.vue.vise = -0.6; }
     else if (d.a === "dos") P.vue.vise += Math.PI;
-    else if (d.a === "tous") for (const r of R) { if (r !== P.role) habiller(r, te.uniforme); }
-    else if (d.a === "prevu") etat.tenues[P.role] = { uniforme: te.uniforme, ...UNIFORMES[te.uniforme].complet };
-    if (d.u || d.s || d.a === "tous" || d.a === "prevu") enregistrer();
+    else if (d.a === "tous") for (const r of R) { if (r !== P.role) habiller(r, te.uniforme); (etat.tenues[r] ||= {}).camo = te.camo || "origine"; }
+    else if (d.a === "prevu") etat.tenues[P.role] = { uniforme: te.uniforme, camo: te.camo || "origine", ...UNIFORMES[te.uniforme].complet };
+    if (d.u || d.s || d.c || d.a === "tous" || d.a === "prevu") enregistrer();
     maj();
   }
   function ouvrir() {
@@ -160,7 +161,7 @@ export function installer(api, etat, acces, noter) {
     const el = document.createElement("div"); el.id = "srv"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", t("Vestiaire"));
     el.innerHTML = `<header><h2>${t("Vestiaire")}</h2><button data-x="1">${t("Fermer")}</button></header><div class="cor"><div class="rol">${R.map((r) => `<button data-r="${r}">${t(ROLES[r].nom)}</button>`).join("")}</div>
 <div class="sc"><canvas></canvas><div class="nom"></div><div class="bas"><button data-a="dos">${t("Face / dos")}</button><button data-a="tous">${t("Même uniforme pour tous")}</button><button data-a="prevu">${t("Équipement prévu")}</button><small>${t("Glisser pour tourner, molette pour zoomer")}</small></div></div>
-<div class="reg">${[["Tenues complètes", true], ["Uniformes", false]].map(([n, c]) => `<h3>${t(n)}</h3><div class="un">${Object.entries(UNIFORMES).filter(([, u]) => !!u.complet === c).map(([k, u]) => `<button data-u="${k}"><i style="${vignette(k)}"></i><b>${t(u.nom)}</b></button>`).join("")}</div>`).join("")}<h3>${t("Équipement")}</h3>${Object.entries(EMPLACEMENTS).map(([k, e]) => `<div class="sl"><span>${t(e.nom)}</span><button data-s="${k}" data-d="-1" aria-label="${t(e.nom)} : ${t("précédent")}">‹</button><output data-o="${k}"></output><button data-s="${k}" data-d="1" aria-label="${t(e.nom)} : ${t("suivant")}">›</button></div>`).join("")}</div></div>`;
+<div class="reg">${[["Tenues complètes", true], ["Uniformes", false]].map(([n, c]) => `<h3>${t(n)}</h3><div class="un">${Object.entries(UNIFORMES).filter(([, u]) => !!u.complet === c).map(([k, u]) => `<button data-u="${k}"><i style="${vignette(k)}"></i><b>${t(u.nom)}</b></button>`).join("")}</div>`).join("")}<h3>${t("Camouflage")}</h3><div class="un">${Object.entries(CAMOS).map(([k, c]) => `<button data-c="${k}"><i style="${c.motif ? vignette("@" + k, c) : "background:#29332f;border:1px solid #6b776f"}"></i><b>${t(c.nom)}</b></button>`).join("")}</div><h3>${t("Équipement")}</h3>${Object.entries(EMPLACEMENTS).map(([k, e]) => `<div class="sl"><span>${t(e.nom)}</span><button data-s="${k}" data-d="-1" aria-label="${t(e.nom)} : ${t("précédent")}">‹</button><output data-o="${k}"></output><button data-s="${k}" data-d="1" aria-label="${t(e.nom)} : ${t("suivant")}">›</button></div>`).join("")}</div></div>`;
     document.body.append(el); const cv = el.querySelector("canvas"); P = { el, cv, role: "leader", vue: { yaw: -0.6, vise: -0.6, zoom: 1 }, raf: 0 };
     for (const n of ["pointerdown", "pointerup", "pointermove", "mousedown", "mouseup", "click", "dblclick", "contextmenu", "wheel"]) el.addEventListener(n, (e) => e.stopPropagation());
     el.addEventListener("click", clic); let x = null;
