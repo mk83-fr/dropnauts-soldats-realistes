@@ -20,7 +20,57 @@ export const UNIFORMES = {
     c: { treillisSombre: M, casque: M, gilet: 0x4a4f35, poche: 0x3f442d, sangle: 0x2b2d20, gants: 0x23231c, botte: 0x1f1b17, visiere: 0x15181a } },
   royaumeuni: { nom: "Royaume-Uni", detail: "Camouflage à coups de pinceau", motif: "royaumeuni", casque: "royaumeuni", drapeau: "royaumeuni", beret: 0x57211f,
     c: { treillisSombre: M, casque: M, gilet: 0x7d7450, poche: 0x716845, sangle: 0x524b33, gants: 0x4a422f, botte: 0x4b3626, visiere: 0x1b1a16 } },
+  // tenues complètes : l'uniforme et tout l'équipement d'un coup (modifiable ensuite pièce par pièce)
+  camoufle: { nom: "Tireur camouflé", detail: "Filet et fils de jute", motif: "feuillage", dense: true, casque: "standard", corps: { torse: () => buste(), brasH: () => manchon(0.088, 0.078, 0.03, -0.22, 7, 5, { long: 0.13, graine: 6 }), avantBras: () => manchon(0.066, 0.058, 0, -0.16, 6, 4, { long: 0.1, graine: 7 }), cuisse: () => manchon(0.098, 0.086, -0.03, -0.34, 7, 6, { long: 0.14, graine: 8 }), tibia: () => manchon(0.074, 0.064, 0, -0.26, 6, 5, { long: 0.12, graine: 9 }) },
+    c: { treillisSombre: M, casque: M, gilet: 0x4d5233, poche: 0x454a2c, sangle: 0x35361f, gants: 0x3a3a24, botte: 0x352d1f, visiere: 0x1a1c16 }, complet: { coiffe: "feuillage", visage: "peinture", sac: "aucun", gilet: "leger", epaules: "aucune", ceinture: "couteau", insigne: "aucun" } },
+  demineur: { nom: "Démineur", detail: "Combinaison lourde", casque: "standard", corps: {
+      torse: (P) => [[T(lisse(F.biseau(0.36, 0.44, 0.5, 0.5), 2, 0.4), { y: 0.04 }), P.gilet], [T(lisse(bloc(0.05, 0.4, 0.34, 0.03), 1, 0.3), { x: 0.19, y: 0.31 }), P.poche], [T(lisse(bloc(0.05, 0.3, 0.26, 0.03), 1, 0.3), { x: 0.17, y: -0.03 }), P.poche], [T(lisse(F.prisme(0.19, 0.14, 14, { rHaut: 0.16 }), 1, 0.3), { y: 0.5 }), P.gilet], [T(bloc(0.03, 0.05, 0.12, 0.01), { x: 0.22, y: 0.42 }), 0xd8862a]],
+      brasH: (P) => [[membre(0.092, 0.082, 0.25), P.gilet]], avantBras: (P) => [[membre(0.078, 0.066, 0.19), P.gilet]], cuisse: (P) => [[membre(0.115, 0.098, 0.36), P.gilet], [T(lisse(bloc(0.04, 0.24, 0.14, 0.02), 1, 0.3), { x: 0.1, y: -0.2 }), P.poche]], tibia: (P) => [[membre(0.095, 0.085, 0.3), P.gilet], [T(lisse(bloc(0.04, 0.24, 0.12, 0.02), 1, 0.3), { x: 0.082, y: -0.17 }), P.poche]] },
+    c: { treillis: 0x5c6146, treillisSombre: 0x4f543c, casque: 0x565b41, gilet: 0x62674a, poche: 0x4b5039, sangle: 0x2c2d24, gants: 0x2a2923, botte: 0x26221d, visiere: 0x20262a }, complet: { coiffe: "demineur", visage: "rien", sac: "aucun", gilet: "aucun", epaules: "aucune", ceinture: "rien", insigne: "aucun" } },
+  forces: { nom: "Forces spéciales", detail: "Tout en noir", casque: "usa", drapeau: null,
+    c: { treillis: 0x24262a, treillisSombre: 0x1d1f22, casque: 0x202225, gilet: 0x2d3034, poche: 0x26292c, sangle: 0x151618, gants: 0x141517, botte: 0x131314, visiere: 0x0e0f11 }, complet: { coiffe: "jvn", visage: "cagoule", sac: "assaut", gilet: "lourd", epaules: "aucune", ceinture: "pistolet", insigne: "aucun" } },
+  chimique: { nom: "Protection chimique", detail: "Combinaison et masque à gaz", casque: "standard", corps: { torse: (P) => [[T(lisse(F.biseau(0.27, 0.38, 0.52, 0.5), 2, 0.4), { y: 0.0 }), P.treillis], [T(bloc(0.012, 0.42, 0.02, 0.003), { x: 0.134, y: 0.27 }), 0x3a3524]], brasH: (P) => [[membre(0.078, 0.07, 0.26), P.treillis]], avantBras: (P) => [[membre(0.068, 0.056, 0.19), P.treillis]], cuisse: (P) => [[membre(0.098, 0.082, 0.39), P.treillis]], tibia: (P) => [[membre(0.082, 0.07, 0.3), P.treillis]] },
+    c: { treillis: 0xc4a22b, treillisSombre: 0xb39224, casque: 0xc4a22b, gilet: 0x3b3e38, poche: 0x33362f, sangle: 0x26282a, gants: 0x1b1c1e, botte: 0x1b1c1e, visiere: 0x16191b }, complet: { coiffe: "capuche", visage: "gaz", sac: "bouteilles", gilet: "aucun", epaules: "aucune", ceinture: "gourde", insigne: "aucun" } },
+  hiver: { nom: "Hiver", detail: "Tenue blanche de neige", motif: "hiver", casque: "royaumeuni",
+    c: { treillisSombre: M, casque: M, gilet: 0xb9bcb8, poche: 0xa6aaa6, sangle: 0x6f7370, gants: 0x4c5052, botte: 0xa9a79e, visiere: 0x22282d }, complet: { coiffe: "bonnet", visage: "foulard", sac: "assaut", gilet: "standard", epaules: "aucune", ceinture: "chargeurs", insigne: "aucun" } },
 };
+const membre = (r1, r2, l) => F.membre(r1, r2, l, { seg: 10, anneaux: 3 });
+// Filet de camouflage : cordelettes nouées en losanges sur une surface, avec des touffes de fils de jute à chaque nœud.
+// surf(u, v) → [point, normale] ; u fait le tour, v descend ; les fils tombent vers le bas en s'écartant un peu.
+const JUTE = [0x6c6f40, 0x857d54, 0x9c8c60, 0x505830, 0x665437, 0x7b814c, 0x45452a], CORDE = 0x4b4630;
+function ruban(m, pts, larg, cote, nor) {                         // bande souple, visible des deux côtés
+  for (const sens of [1, -1]) {
+    const o = m.pos.length / 3, N = pts.length;
+    pts.forEach((p, k) => { const l = larg * (k === N - 1 ? 0.25 : 1) / 2; for (const s of [-1, 1]) { m.pos.push(p[0] + cote[0] * l * s, p[1] + cote[1] * l * s, p[2] + cote[2] * l * s); m.nor.push(nor[0] * 0.8, nor[1] * 0.8 + 0.45, nor[2] * 0.8); m.uv.push(0, 0); } });
+    for (let k = 0; k < N - 1; k++) { const a = o + k * 2; if (sens > 0) m.idx.push(a, a + 1, a + 3, a, a + 3, a + 2); else m.idx.push(a, a + 3, a + 1, a, a + 2, a + 3); }
+  }
+}
+let DENSITE = 1;
+export const densite = (d) => { DENSITE = d; };                   // moins de fils pour les soldats éloignés
+function filet(surf, nu, nv, { boucle = true, fils = 4, long = 0.12, graine = 1, cordes = true } = {}) {
+  fils = Math.max(1, Math.round(fils * DENSITE)); const EP = DENSITE < 1 ? 1.7 : 1;
+  const h = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233 + graine * 37.7) * 43758.5453; return v - Math.floor(v); };
+  const lots = JUTE.map(() => F.maillage()), corde = F.maillage(), S = (i, j) => surf((boucle ? ((i + (j % 2) / 2) % nu) : Math.min(nu - 1, i + (j % 2) / 2)) / (boucle ? nu : nu - 1), j / (nv - 1));
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+    const q = j * nu + i, [p, n] = S(i, j), t = [-n[2], 0, n[0]];
+    if (cordes && DENSITE === 1 && j < nv - 1) for (const k of j % 2 ? [0, 1] : [-1, 0]) { if (!boucle && (i + k < 0 || i + k >= nu)) continue; const [b] = S((i + k + nu) % nu, j + 1), d = [b[0] - p[0], b[1] - p[1], b[2] - p[2]], l = Math.hypot(...d) || 1, c = [n[1] * d[2] - n[2] * d[1], n[2] * d[0] - n[0] * d[2], n[0] * d[1] - n[1] * d[0]].map((v) => v / l); ruban(corde, [p, b], 0.007, c, n); }
+    for (let f = 0; f < fils; f++) {
+      const z = q * 9 + f, L = long * (0.55 + 0.75 * h(z, 1)), e = 0.012 + 0.026 * h(z, 2), g = (h(z, 3) - 0.5) * 0.75, a = (h(z, 4) - 0.5) * 1.6, co = [t[0] * Math.cos(a) + n[0] * Math.sin(a), 0, t[2] * Math.cos(a) + n[2] * Math.sin(a)];
+      const P = (k, y) => [p[0] + n[0] * k + t[0] * g * L * y, p[1] - L * y, p[2] + n[2] * k + t[2] * g * L * y];
+      ruban(lots[Math.floor(h(z >> 1, 5) * JUTE.length)], [[p[0], p[1] + 0.006, p[2]], P(e, 0.35), P(e * 0.7, 1)], (0.009 + 0.012 * h(z, 6)) * EP, co, n);
+    }
+  }
+  return [[corde, CORDE], ...lots.map((m, k) => [m, JUTE[k]])].filter(([m]) => m.idx.length);
+}
+// manchon de filet autour d'un membre (axe -y), et cape qui part des épaules et tombe dans le dos
+const manchon = (r1, r2, y1, y2, nu, nv, o) => filet((u, v) => { const a = u * PI2 * 4, r = r1 + (r2 - r1) * v; return [[Math.cos(a) * r, y1 + (y2 - y1) * v, Math.sin(a) * r], [Math.cos(a), 0, Math.sin(a)]]; }, nu, nv, o);
+const buste = () => [
+  ...filet((u, v) => { const a = u * PI2 * 4; return [[Math.cos(a) * 0.158, 0.5 - 0.55 * v, Math.sin(a) * 0.198], [Math.cos(a), 0, Math.sin(a)]]; }, 12, 7, { fils: 4, long: 0.13, graine: 2 }),
+  ...filet((u, v) => { const a = 1.15 + u * (6.283 - 2.3), pli = 0.014 * Math.sin(a * 9) * v, bord = 0.06 * Math.sin(a * 5 + 1) * v, rx = 0.15 + 0.12 * Math.sqrt(v) + pli, rz = 0.24 + 0.07 * v + pli; return [[Math.cos(a) * rx - 0.02, 0.555 - 0.92 * v + bord, Math.sin(a) * rz], [Math.cos(a), 0, Math.sin(a)]]; }, 15, 11, { boucle: false, fils: 4, long: 0.17, graine: 3 })];
+// voile sur la tête : dôme puis chute sur la nuque et les côtés, visage dégagé
+const voile = () => [
+  ...filet((u, v) => { const a = u * PI2 * 4, b = v * 1.45; return [[Math.cos(a) * 0.15 * Math.sin(b + 0.12), 0.05 + 0.15 * Math.cos(b), Math.sin(a) * 0.145 * Math.sin(b + 0.12)], [Math.cos(a), 0.4, Math.sin(a)]]; }, 11, 5, { fils: 4, long: 0.075, graine: 4 }),
+  ...filet((u, v) => { const a = 0.95 + u * (6.283 - 1.9), r = 0.142 + 0.055 * v; return [[Math.cos(a) * r - 0.012, 0.06 - 0.24 * v, Math.sin(a) * r], [Math.cos(a), 0, Math.sin(a)]]; }, 12, 5, { boucle: false, fils: 5, long: 0.13, graine: 5 })];
 
 // ---------------------------------------------------------------- motifs (image carrée ; la bande du bas reste blanche pour les pièces unies)
 export const TAILLE = 512, BANDE = 48;
@@ -31,6 +81,8 @@ const COUL = {
   // liste [couleur, étirement x, étirement y, seuil, graine] peinte de bas en haut
   usa: { fond: 0xa59672, couches: [[0x7f7b57, 9, 15, 0.52, 11], [0x67704a, 11, 20, 0.6, 21], [0x6e5740, 12, 26, 0.625, 31], [0xc2b691, 14, 34, 0.665, 41], [0x463a2d, 20, 46, 0.7, 51]] },
   france: { fond: 0xa9986f, couches: [[0x59683f, 4.2, 9, 0.44, 13], [0x67482f, 4.6, 10, 0.565, 23], [0x20211d, 5.5, 15, 0.655, 33]] },
+  feuillage: { fond: 0x6b6a3f, couches: [[0x4c5a30, 12, 14, 0.46, 61], [0x83774b, 14, 18, 0.58, 71], [0x33401f, 13, 20, 0.62, 81], [0x4a3b26, 16, 24, 0.67, 91]] },
+  hiver: { fond: 0xe4e6e3, couches: [[0xbfc6c6, 6, 11, 0.56, 63], [0x8d979a, 9, 18, 0.66, 73], [0x59605f, 14, 30, 0.72, 83]] },
   royaumeuni: { fond: 0xaa9f74, couches: [[0x6f7747, 6, 16, 0.5, 17], [0x5a4431, 7, 22, 0.6, 27], [0xc4b98f, 12, 40, 0.69, 37], [0x3f4a2c, 9, 34, 0.67, 47]] },
 };
 export function motif(nom) {
@@ -80,6 +132,24 @@ export const COIFFES = {
   beret: { nom: "Béret", nu: true, f: (P, U) => [[T(F.revolution([[0, 0.115], [0.1, 0.11], [0.158, 0.085], [0.165, 0.06], [0.128, 0.03], [0, 0.03]], 16, { lisse: true }), { rx: -PI2 + 0.2, y: 0.045, z: 0.02 }), U.beret || 0x3b4a2c], [T(cyl(0.129, 0.022, 16), { y: 0.075 }), 0x17171a], [T(bloc(0.012, 0.035, 0.03, 0.005), { x: 0.128, y: 0.115, z: -0.05 }), 0xb89b4a]] },
   brousse: { nom: "Chapeau de brousse", nu: true, f: (P) => [[T(F.revolution([[0, 0.12], [0.1, 0.115], [0.128, 0.09], [0.134, 0.0], [0, 0.0]], 14, { lisse: true }), { rx: -PI2, y: 0.055 }), "casque"], [T(F.revolution([[0.125, 0.02], [0.235, -0.012], [0.235, -0.022], [0.12, 0.004]], 16, { lisse: true }), { rx: -PI2, y: 0.06 }), "casque"], [T(cyl(0.137, 0.022, 14), { y: 0.082 }), P.sangle]] },
   casquette: { nom: "Casquette", nu: true, f: (P) => [[T(F.revolution([[0, 0.115], [0.09, 0.1], [0.128, 0.05], [0.13, 0.0], [0, 0.0]], 14, { lisse: true }), { rx: -PI2, y: 0.05 }), "casque"], [T(lisse(F.biseau(0.13, 0.17, 0.008, 0.016, { retraitCotes: 0.01 }), 1, 0.3), { x: 0.17, y: 0.055, rz: -0.14 }), "casque"], ...[-1, 1].map((s) => [T(lisse(bloc(0.08, 0.09, 0.045, 0.015), 1, 0.4), { z: s * 0.14, y: -0.02 }), 0x2a2c28])] },
+  bonnet: { nom: "Bonnet", nu: true, f: (P) => [[T(F.revolution([[0, 0.135], [0.08, 0.125], [0.125, 0.075], [0.132, 0.0], [0, 0.0]], 14, { lisse: true }), { rx: -PI2, y: 0.045 }), P.gants], [T(cyl(0.137, 0.045, 14), { y: 0.058 }), P.sangle]] },
+  capuche: { nom: "Capuche", nu: true, f: () => [[T(lisse(F.biseau(0.17, 0.27, 0.27, 0.27), 2, 0.45), { x: -0.045, y: -0.09 }), "treillis"], [T(lisse(F.biseau(0.13, 0.27, 0.09, 0.09), 2, 0.4), { x: 0.055, y: 0.095 }), "treillis"], ...[-1, 1].map((s) => [T(lisse(bloc(0.1, 0.2, 0.035, 0.015), 1, 0.4), { x: 0.06, y: 0.01, z: s * 0.118 }), "treillis"]), [T(lisse(F.prisme(0.15, 0.07, 14, { rHaut: 0.12 }), 1, 0.3), { y: -0.145 }), "treillis"]] },
+  feuillage: { nom: "Voile de filet", nu: true, f: () => [[T(F.revolution([[0, 0.125], [0.085, 0.115], [0.122, 0.07], [0.128, 0.0], [0, 0.0]], 12, { lisse: true }), { rx: -PI2, y: 0.045 }), "treillis"], [T(lisse(F.biseau(0.13, 0.225, 0.22, 0.22), 2, 0.45), { x: -0.052, y: -0.125 }), "treillis"], [T(lisse(F.prisme(0.12, 0.09, 12, { rHaut: 0.1 }), 1, 0.4), { x: -0.02, y: -0.19 }), "treillis"], ...voile()] },
+  demineur: { nom: "Casque de démineur", nu: true, f: (P) => [[T(lisse(F.biseau(0.3, 0.31, 0.33, 0.33), 3, 0.5), { x: -0.03, y: -0.13 }), "casque"], [T(lisse(bloc(0.05, 0.2, 0.235, 0.03), 1, 0.35), { x: 0.12, y: 0.02 }), "visiere"], [T(bloc(0.014, 0.012, 0.2, 0.003), { x: 0.147, y: 0.075 }), 0x7f98a5], [T(bloc(0.06, 0.03, 0.26, 0.01), { x: 0.115, y: 0.135 }), P.poche], ...[-1, 1].map((s) => [T(cyl(0.03, 0.03, 10), { x: 0.02, y: 0.02, z: s * 0.155, rx: PI2 }), P.sangle])] },
+};
+// bas du visage couvert, yeux dégagés
+const tissu = (c, haut = -0.018) => [[T(lisse(F.biseau(0.216, 0.206, haut + 0.112, haut + 0.112), 2, 0.4), { y: -0.112 }), c], [T(lisse(F.biseau(0.15, 0.208, 0.1, 0.1), 1, 0.3), { x: -0.034, y: -0.04 }), c]];
+export const VISAGES = {
+  rien: { nom: "Visage nu", f: () => [] },
+  cagoule: { nom: "Cagoule", f: () => [...tissu(0x1c1d20), [T(lisse(F.biseau(0.206, 0.196, 0.035, 0.035), 1, 0.3), { y: 0.032 }), 0x1c1d20]] },
+  crane: { nom: "Foulard tête de mort", f: () => { const N = 0x1a1b1e, X = 0.1165; return [...tissu(N), [T(bloc(0.02, 0.092, 0.15, 0.008), { x: 0.103, y: -0.066 }), N],
+    ...[-1, 1].flatMap((s) => [[T(F.boite(0.006, 0.02, 0.05), { x: X - 0.002, y: -0.047, z: s * 0.043, rx: s * 0.35 }), BLANC], [T(F.boite(0.006, 0.02, 0.007), { x: X - 0.002, y: -0.047, z: s * 0.009, rx: s * 0.35 }), BLANC]]),
+    ...[-0.077, -0.1].flatMap((y, k) => [-2, -1, 0, 1, 2].map((i) => [T(F.boite(0.006, 0.019, 0.0165 - k * 0.002), { x: X - 0.002, y, z: i * (0.0205 - k * 0.003) }), BLANC]))]; } },
+  foulard: { nom: "Foulard", f: (P) => [...tissu(P.sangle, -0.028), [T(lisse(F.prisme(0.135, 0.075, 12, { rHaut: 0.11 }), 1, 0.4), { y: -0.17 }), P.sangle]] },
+  gaz: { nom: "Masque à gaz", f: () => [[T(lisse(bloc(0.06, 0.2, 0.18, 0.03), 2, 0.4), { x: 0.092, y: -0.01 }), 0x23272a], ...[-1, 1].flatMap((s) => [[T(cyl(0.036, 0.02, 12), { x: 0.124, y: 0.012, z: s * 0.044, rz: PI2 }), 0x14171a], [T(cyl(0.028, 0.008, 12), { x: 0.136, y: 0.012, z: s * 0.044, rz: PI2 }), 0x7fb0ac]]), [T(lisse(bloc(0.06, 0.07, 0.08, 0.02), 1, 0.4), { x: 0.13, y: -0.068 }), 0x1b1e21], [T(cyl(0.036, 0.05, 12), { x: 0.175, y: -0.075, rz: PI2 }), 0x4a4f45], [T(cyl(0.026, 0.006, 12), { x: 0.202, y: -0.075, rz: PI2 }), 0x15171a], [T(bloc(0.18, 0.022, 0.206, 0.005), { y: -0.005 }), 0x1b1e21]] },
+  soleil: { nom: "Lunettes de soleil", f: () => [...[-1, 1].map((s) => [T(bloc(0.012, 0.036, 0.062, 0.005), { x: 0.107, y: 0.004, z: s * 0.04 }), 0x0f1113]), [T(F.boite(0.01, 0.008, 0.03), { x: 0.108, y: 0.01 }), 0x0f1113], ...[-1, 1].map((s) => [T(F.boite(0.12, 0.008, 0.006), { x: 0.045, y: 0.01, z: s * 0.1 }), 0x0f1113])] },
+  barbe: { nom: "Barbe", f: () => [[T(lisse(F.biseau(0.09, 0.2, 0.06, 0.09), 2, 0.4), { x: 0.066, y: -0.125 }), 0x3d2819], [T(F.boite(0.012, 0.012, 0.075), { x: 0.104, y: -0.053 }), 0x3d2819], ...[-1, 1].map((s) => [T(F.boite(0.05, 0.08, 0.008), { x: 0.045, y: -0.08, z: s * 0.098 }), 0x3d2819])] },
+  peinture: { nom: "Peinture de camouflage", f: () => [[0.045, 0.05, 0x3c4a26], [0.012, -0.03, 0x2a2f1d], [-0.022, 0.045, 0x55452c], [-0.045, -0.04, 0x3c4a26], [-0.078, 0.02, 0x2a2f1d]].map(([y, z, c]) => [T(F.boite(0.004, 0.017, 0.085), { x: 0.101, y, z, rx: 0.5 }), c]) },
 };
 const sac = (P, w, h, d, x, y, k) => [T(lisse(F.biseau(d, w, h, h * 0.92), 1, 0.35), { x, y }), k || "poche"];
 const croix = (x, y, z, e, rot) => [[0.03, 0.1], [0.1, 0.03]].map(([w, h]) => [T(F.boite(e, h, w), { y: -h / 2 }), 0]).map(([m], i) => [T(T(m, { ry: rot || 0 }), { x, y, z }), SANG]);
@@ -90,6 +160,7 @@ export const SACS = {
   munitions: { nom: "Caisson à munitions", f: (P) => [sac(P, 0.36, 0.36, 0.19, -0.215, 0.14, 0x3d4430), [T(bloc(0.21, 0.035, 0.38, 0.01), { x: -0.215, y: 0.5 }), 0x2b2f24], ...[0, 1, 2, 3, 4, 5].map((i) => [T(bloc(0.035, 0.022, 0.07, 0.005), { x: -0.12 + i * 0.045, y: 0.3 - i * 0.035, z: 0.215 }), i % 2 ? 0xb0893f : 0x8c6b2f]), [T(cyl(0.05, 0.3, 10), { x: -0.33, y: 0.2, rx: PI2 }), 0x23262a]] },
   radio: { nom: "Radio à grande antenne", f: (P) => [sac(P, 0.28, 0.32, 0.17, -0.205, 0.17), [T(bloc(0.07, 0.2, 0.17, 0.01), { x: -0.32, y: 0.33, z: -0.03 }), 0x343a2e], [T(bloc(0.05, 0.03, 0.12, 0.006), { x: -0.315, y: 0.445, z: -0.03 }), 0x1d2022], [T(cyl(0.007, 1.0, 6), { x: -0.29, y: 0.95, z: 0.09, rx: 0.05 }), 0x16181a], [T(cyl(0.016, 0.1, 8), { x: -0.29, y: 0.47, z: 0.075 }), 0x1d2022], [F.segment([-0.28, 0.42, -0.12], [-0.05, 0.53, -0.2], 0.009), 0x16181a]] },
   eclaireur: { nom: "Sac d'éclaireur et cape", f: (P) => [sac(P, 0.25, 0.27, 0.13, -0.185, 0.17), [T(lisse(F.transition([{ x: 0, profil: F.profils.ellipse(0.55, 0.3, 14) }, { x: 0.16, profil: F.profils.ellipse(0.3, 0.2, 14, 0.05) }], { points: 14 }), 2, 0.4), { rz: PI2, x: 0.13, y: 0.43 }), "treillis"], [T(cyl(0.007, 0.55, 6), { x: -0.24, y: 0.66, z: -0.1 }), 0x16181a]] },
+  bouteilles: { nom: "Bouteilles d'air", f: (P) => [...[-1, 1].flatMap((s) => [[T(lisse(cyl(0.068, 0.38, 12), 1, 0.3), { x: -0.225, y: 0.29, z: s * 0.078 }), 0x7f8a8c], [T(cyl(0.022, 0.05, 8), { x: -0.225, y: 0.5, z: s * 0.078 }), 0x2a2d30]]), [T(bloc(0.05, 0.4, 0.26, 0.015), { x: -0.15, y: 0.29 }), P.sangle], [T(bloc(0.16, 0.03, 0.32, 0.008), { x: -0.22, y: 0.36 }), P.sangle], [F.segment([-0.22, 0.52, 0.07], [-0.02, 0.6, 0.17], 0.012), 0x1b1e21]] },
   aucun: { nom: "Sans sac", f: () => [] },
 };
 const porteChargeurs = (P, x, n = 3, y = 0.2) => Array.from({ length: n }, (_, i) => [T(F.plaqueChanfreinee(0.055, 0.12, 0.085, 0.013), { x, y, z: (i - (n - 1) / 2) * 0.098 }), "poche"]);
@@ -99,6 +170,20 @@ export const GILETS = {
   leger: { nom: "Harnais léger", f: (P) => [...[-1, 1].flatMap((s) => [[T(bloc(0.02, 0.24, 0.04, 0.006), { x: 0.115, y: 0.42, z: s * 0.095 }), "sangle"], [T(bloc(0.02, 0.4, 0.04, 0.006), { x: -0.117, y: 0.34, z: s * 0.085, rx: s * 0.12 }), "sangle"], [T(bloc(0.25, 0.02, 0.04, 0.006), { x: 0, y: 0.532, z: s * 0.095 }), "sangle"]]),
     [T(bloc(0.03, 0.13, 0.27, 0.01), { x: 0.118, y: 0.29 }), "gilet"], ...porteChargeurs(P, 0.145, 3, 0.235), [T(F.prisme(0.186, 0.028, 14), { y: 0.27, sx: 0.67 }), "sangle"]] },
   lourd: { nom: "Gilet lourd", f: (P) => [[T(lisse(F.biseau(0.31, 0.37, 0.4, 0.4), 1, 0.3), { y: 0.12 }), "gilet"], [T(bloc(0.05, 0.2, 0.22, 0.02), { x: 0.16, y: 0.38 }), "gilet"], ...porteChargeurs(P, 0.18, 4, 0.13), [T(lisse(F.prisme(0.15, 0.08, 12), 1, 0.3), { y: 0.49, sx: 0.95, sz: 1.05 }), "gilet"], [T(bloc(0.03, 0.18, 0.17, 0.02), { x: 0.13, y: -0.02 }), "gilet"]] },
+  aucun: { nom: "Sans gilet", f: () => [] },
+};
+const boule = (r) => T(F.revolution([[0, r], [r * 0.7, r * 0.7], [r, 0], [r * 0.7, -r * 0.7], [0, -r]], 8, { lisse: true }), { rx: -PI2 });
+const CEINT = {
+  pistolet: (P) => [[T(lisse(bloc(0.09, 0.17, 0.04, 0.012), 1, 0.3), { x: 0.0, y: -0.05, z: 0.205 }), P.sangle], [T(bloc(0.035, 0.085, 0.032, 0.008), { x: -0.03, y: 0.055, z: 0.208, rz: 0.3 }), 0x1d1f22], [T(bloc(0.04, 0.07, 0.025, 0.006), { y: 0.05, z: 0.19 }), P.sangle]],
+  couteau: (P) => [[T(bloc(0.04, 0.17, 0.02, 0.006), { x: 0.02, y: -0.045, z: -0.2 }), 0x2a2620], [T(cyl(0.013, 0.1, 8), { x: 0.02, y: 0.085, z: -0.2 }), 0x4b3a28], [T(F.boite(0.055, 0.01, 0.022), { x: 0.02, y: 0.035, z: -0.2 }), 0x8f9496]],
+  grenades: () => [[0.115, 0.1], [0.135, 0.02], [0.125, -0.065]].flatMap(([x, z]) => [[T(boule(0.031), { x: x + 0.028, y: 0.02, z, sy: 1.15 }), 0x3d472a], [T(cyl(0.011, 0.026, 6), { x: x + 0.028, y: 0.064, z }), 0x8b8f86], [T(F.boite(0.006, 0.045, 0.01), { x: x + 0.044, y: 0.03, z, rz: -0.25 }), 0x9da19a]]),
+  gourde: (P) => [[T(lisse(cyl(0.048, 0.15, 10), 1, 0.4), { x: -0.1, y: -0.015, z: -0.165 }), P.poche], [T(cyl(0.02, 0.03, 8), { x: -0.1, y: 0.07, z: -0.165 }), 0x22252a]],
+  chargeurs: (P) => [[0.12, 0.09], [0.12, -0.09], [0.04, 0.185], [0.04, -0.185]].map(([x, z], i) => [T(F.plaqueChanfreinee(i < 2 ? 0.05 : 0.085, 0.12, i < 2 ? 0.085 : 0.05, 0.012), { x: x + (i < 2 ? 0.015 : 0), y: -0.055, z }), P.poche]),
+};
+export const CEINTURES = {
+  rien: { nom: "Ceinture simple", f: () => [] },
+  pistolet: { nom: "Pistolet à l'étui", f: CEINT.pistolet }, couteau: { nom: "Couteau", f: CEINT.couteau }, grenades: { nom: "Grenades", f: CEINT.grenades }, gourde: { nom: "Gourde", f: CEINT.gourde }, chargeurs: { nom: "Sacoches de chargeurs", f: CEINT.chargeurs },
+  complete: { nom: "Pistolet, couteau, grenades", f: (P) => [...CEINT.pistolet(P), ...CEINT.couteau(P), ...CEINT.grenades(P), ...CEINT.gourde(P)] },
 };
 export const EPAULES = {
   aucune: { nom: "Sans", f: () => [] },
@@ -120,17 +205,17 @@ export const INSIGNES = {
   chef: { nom: "Brassard de chef", f: () => [brassard(0xc79a35), brassard(0x2a2c28, -0.12, 0.016)] },
   aucun: { nom: "Sans insigne", f: () => [] },
 };
-export const EMPLACEMENTS = { coiffe: { nom: "Coiffe", choix: COIFFES }, sac: { nom: "Sac", choix: SACS }, gilet: { nom: "Gilet", choix: GILETS }, epaules: { nom: "Épaulières", choix: EPAULES }, insigne: { nom: "Insigne", choix: INSIGNES } };
+export const EMPLACEMENTS = { coiffe: { nom: "Coiffe", choix: COIFFES }, visage: { nom: "Visage", choix: VISAGES }, sac: { nom: "Sac", choix: SACS }, gilet: { nom: "Gilet", choix: GILETS }, epaules: { nom: "Épaulières", choix: EPAULES }, ceinture: { nom: "Ceinture", choix: CEINTURES }, insigne: { nom: "Insigne", choix: INSIGNES } };
 
 // ---------------------------------------------------------------- équipement par rôle
 export const ROLES = {
-  leader: { nom: "Chef d'escouade", t: { coiffe: "ecouteurs", sac: "radio", gilet: "standard", epaules: "aucune", insigne: "chef" } },
-  medic: { nom: "Médecin", t: { coiffe: "casque", sac: "medecin", gilet: "leger", epaules: "aucune", insigne: "medical" } },
-  engineer: { nom: "Génie", t: { coiffe: "ecran", sac: "genie", gilet: "standard", epaules: "aucune", insigne: "drapeau" } },
-  gunner: { nom: "Mitrailleur", t: { coiffe: "lunettes", sac: "munitions", gilet: "lourd", epaules: "plaques", insigne: "drapeau" } },
-  recon: { nom: "Éclaireur", t: { coiffe: "brousse", sac: "eclaireur", gilet: "leger", epaules: "aucune", insigne: "drapeau" } },
-  rifleman: { nom: "Fusilier", t: { coiffe: "lunettes", sac: "assaut", gilet: "standard", epaules: "aucune", insigne: "drapeau" } },
-  grenadier: { nom: "Grenadier", t: { coiffe: "jvn", sac: "assaut", gilet: "lourd", epaules: "aucune", insigne: "drapeau" } },
+  leader: { nom: "Chef d'escouade", t: { coiffe: "ecouteurs", sac: "radio", gilet: "standard", epaules: "aucune", visage: "rien", ceinture: "chargeurs", insigne: "chef" } },
+  medic: { nom: "Médecin", t: { coiffe: "casque", sac: "medecin", gilet: "leger", epaules: "aucune", visage: "rien", ceinture: "gourde", insigne: "medical" } },
+  engineer: { nom: "Génie", t: { coiffe: "ecran", sac: "genie", gilet: "standard", epaules: "aucune", visage: "rien", ceinture: "couteau", insigne: "drapeau" } },
+  gunner: { nom: "Mitrailleur", t: { coiffe: "lunettes", sac: "munitions", gilet: "lourd", epaules: "plaques", visage: "rien", ceinture: "pistolet", insigne: "drapeau" } },
+  recon: { nom: "Éclaireur", t: { coiffe: "brousse", sac: "eclaireur", gilet: "leger", epaules: "aucune", visage: "peinture", ceinture: "couteau", insigne: "drapeau" } },
+  rifleman: { nom: "Fusilier", t: { coiffe: "lunettes", sac: "assaut", gilet: "standard", epaules: "aucune", visage: "rien", ceinture: "grenades", insigne: "drapeau" } },
+  grenadier: { nom: "Grenadier", t: { coiffe: "jvn", sac: "assaut", gilet: "lourd", epaules: "aucune", visage: "rien", ceinture: "grenades", insigne: "drapeau" } },
 };
 // casques variés du jeu (look.head) pour les simples soldats
 const PAR_TETE = ["casque", "ecran", "lunettes", "ecouteurs", "brousse", "jvn", "casque", "ecran", "jvnbaissee"];
@@ -138,7 +223,7 @@ const parDefaut = (role) => (ROLES[role] || (role === "corpsman" ? ROLES.medic :
 // Tenue d'une unité : réglages du joueur (par rôle) puis équipement prévu pour le rôle
 export function tenueDe(u, reglages) {
   const role = ROLES[u.role] ? u.role : u.role === "corpsman" ? "medic" : u.role === "officer" ? "leader" : "rifleman", t = { uniforme: "dropnauts", ...parDefaut(role) };
-  if (u.side === "hostile") { t.insigne = role === "medic" ? "medical" : "aucun"; const l = u.look || {}; t.coiffe = role === "rifleman" ? ["casque", "casque", "ecran", "casque", "lunettes"][(l.head || 0) % 5] : t.coiffe; return t; }
+  if (u.side === "hostile") { t.visage = "rien"; t.insigne = role === "medic" ? "medical" : "aucun"; const l = u.look || {}; t.coiffe = role === "rifleman" ? ["casque", "casque", "ecran", "casque", "lunettes"][(l.head || 0) % 5] : t.coiffe; return t; }
   if (role === "rifleman" && u.look?.head != null) t.coiffe = PAR_TETE[u.look.head % PAR_TETE.length];
   if (u.look?.pads) t.epaules = "plaques";
   const r = reglages?.[role]; if (r) for (const k in r) if (k === "uniforme" ? UNIFORMES[r[k]] : EMPLACEMENTS[k]?.choix[r[k]]) t[k] = r[k];
@@ -156,8 +241,10 @@ export function morceauxTenue(t) {
   const U = UNIFORMES[t.uniforme], o = [];
   if (!COIFFES[t.coiffe].nu) o.push(["forme." + U.casque, "tete"]);
   if (t.coiffe !== "casque") o.push(["coiffe." + t.coiffe, "tete"]);
+  if (t.visage && t.visage !== "rien") o.push(["visage." + t.visage, "tete"]);
+  if (t.ceinture && t.ceinture !== "rien") o.push(["ceinture." + t.ceinture, "poitrine"]);
   if (t.sac !== "aucun") o.push(["sac." + t.sac, "poitrine"]);
-  o.push(["gilet." + t.gilet, "poitrine"]);
+  if (t.gilet !== "aucun") o.push(["gilet." + t.gilet, "poitrine"]);
   if (t.epaules !== "aucune") o.push(["epaules." + t.epaules, "brasD"], ["epaules." + t.epaules, "brasG"]);
   if (t.insigne !== "aucun") o.push(["insigne." + t.insigne, "brasG"]);
   return o;

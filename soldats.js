@@ -2,15 +2,15 @@
 // Soldats et Dropnauts : corps articulé complet. Colons et civils : leur corps, leurs vêtements et leurs outils restent
 // ceux du jeu, avec des jambes articulées (genoux, pieds) et une vraie démarche.
 // Le comportement (déplacements, tirs, collisions) reste celui du jeu.
-import { geometries, geometrie, geometriesColon, squelette, poserHaut, PALETTE, DIM } from "./soldat.js?v=1.2.0";
-import { nouvelleDemarche, avancer, poserJambes, resoudre, doux, lerp } from "./demarche.js?v=1.2.0";
-import { UNIFORMES, TAILLE, motif, paletteDe, tenueDe, pieceTenue, morceauxTenue } from "./tenues.js?v=1.2.0";
-import { poidsPort, deplacement } from "./port.js?v=1.2.0";
-import { installer } from "./vestiaire.js?v=1.2.0";
-import { mat, mul, segment, elan, TOURNE } from "./membres.js?v=1.2.0";
+import { geometries, geometrie, geometriesColon, squelette, poserHaut, PALETTE, DIM } from "./soldat.js?v=1.3.0";
+import { nouvelleDemarche, avancer, poserJambes, resoudre, doux, lerp } from "./demarche.js?v=1.3.0";
+import { UNIFORMES, TAILLE, motif, paletteDe, densite, tenueDe, pieceTenue, morceauxTenue } from "./tenues.js?v=1.3.0";
+import { poidsPort, deplacement } from "./port.js?v=1.3.0";
+import { installer } from "./vestiaire.js?v=1.3.0";
+import { mat, mul, segment, elan, TOURNE } from "./membres.js?v=1.3.0";
 
-const VERSION = "1.2.0";
-const REGLAGES = { soldats: 48, colons: 160, garde: 2.5 };
+const VERSION = "1.3.0";
+const REGLAGES = { filets: 8, soldats: 48, colons: 160, garde: 2.5 };
 const PALETTE_ENNEMI = { ...PALETTE, treillis: 0x4a4a44, treillisSombre: 0x37372f, gilet: 0x2e2e2a, poche: 0x3a3a34, casque: 0x34342e, sangle: 0x26241f, gants: 0x1f1e1b };
 
 export default function setup(api) {
@@ -95,17 +95,18 @@ export default function setup(api) {
     }
     return m;
   }
-  const famille = (r) => (r.cle === "ennemi" ? "ennemi" : r.tenue.uniforme);
+  const famille = (r) => (r.cle === "ennemi" ? "ennemi" : r.tenue.uniforme + (r.loin && UNIFORMES[r.tenue.uniforme].dense ? "~" : ""));
   const palette = (f) => (f === "ennemi" ? PALETTE_ENNEMI : paletteDe(PALETTE, UNIFORMES[f]));
-  function lotsDe(cle) {
-    if (lots[cle]) return lots[cle];
+  function lotsDe(nom) {
+    if (lots[nom]) return lots[nom];
+    const cle = nom.replace("~", ""), fin = nom === cle ? 1 : 0.4, avec = (f) => { densite(fin); try { return f(); } finally { densite(1); } };
     const o = {}, soldat = cle !== "colon", camo = soldat && cle !== "ennemi" && materiauDe(cle) !== C.materiau, cap = soldat ? REGLAGES.soldats : REGLAGES.colons;
     const P = soldat && palette(cle); if (soldat && !camo) for (const k in P) if (P[k] === "M") P[k] = PALETTE[k];
-    const g = soldat ? geometries(C, P, camo) : geometriesColon(C);
-    for (const k of Object.keys(g)) o[k] = lot(cle + ":" + k, g[k], k === "torse" || k === "tete" ? cap : cap * 2, !soldat, camo ? materiauDe(cle) : C.materiau);
+    const g = soldat ? avec(() => geometries(C, P, camo, UNIFORMES[cle])) : geometriesColon(C);
+    for (const k of Object.keys(g)) o[k] = lot(nom + ":" + k, g[k], k === "torse" || k === "tete" ? cap : cap * 2, !soldat, camo ? materiauDe(cle) : C.materiau);
     // pièces d'équipement : fabriquées seulement quand quelqu'un les porte
-    if (soldat) Object.defineProperty(o, "piece", { value: (k) => o[k] || (o[k] = lot(cle + ":" + k, geometrie(C, pieceTenue(k, P, UNIFORMES[cle] || UNIFORMES.dropnauts), camo), k.startsWith("epaules") ? cap * 2 : cap, false, camo ? materiauDe(cle) : C.materiau)) });
-    return (lots[cle] = o);
+    if (soldat) Object.defineProperty(o, "piece", { value: (k) => o[k] || (o[k] = lot(nom + ":" + k, avec(() => geometrie(C, pieceTenue(k, P, UNIFORMES[cle] || UNIFORMES.dropnauts), camo)), k.startsWith("epaules") ? cap * 2 : cap, false, camo ? materiauDe(cle) : C.materiau)) });
+    return (lots[nom] = o);
   }
   function viderLots() { if (lots) for (const k in lots) for (const j in lots[k] || {}) { const l = lots[k][j]; l.m.parent?.remove(l.m); l.m.geometry.dispose(); l.m.dispose?.(); } for (const m of materiaux.values()) { m.map?.dispose(); m.dispose(); } materiaux.clear(); lots = null; }
   function ecrire(l, m, coul) {
@@ -135,9 +136,12 @@ export default function setup(api) {
         const u = l[i][1]; let r = suivis.get(u);
         if (i >= max) { if (r) r.vu = -1e9; continue; }
         if (!r) try { r = prendre(u, c); } catch (err) { noter(err); continue; }
-        r.vu = now;
+        r.vu = now; r.d2 = l[i][0];
       }
     }
+    // tenues très détaillées : version complète pour les plus proches de la caméra seulement
+    const F = []; for (const r of suivis.values()) if (r.tenue && UNIFORMES[r.tenue.uniforme].dense) F.push(r);
+    if (F.length > REGLAGES.filets) F.sort((a, b) => a.d2 - b.d2); F.forEach((r, i) => { r.loin = i >= REGLAGES.filets; });
     // on ne relâche quelqu'un qu'après un vrai délai : une absence d'une image ne doit jamais faire réapparaître l'ancien modèle
     for (const [u, r] of suivis) if (!vues.has(u) || now - r.vu > REGLAGES.garde || (r.colon && (u.dead || u.downed))) lacher(u, r);
     etat.colons = [...suivis.values()].filter((r) => r.colon).length; etat.actifs = suivis.size - etat.colons;

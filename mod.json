@@ -1,7 +1,7 @@
 {
   "id": "mickael.soldats",
   "name": "Soldats réalistes",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "EN: Realistic soldiers, Dropnauts and colonists: real walk and run with feet that follow slopes, weapons carried across the chest at rest, gear for each role (medic, engineer, radio…). Build the Locker room and click it to choose uniforms (Dropnauts, US, France, Germany, UK) and gear for each soldier type. Needs “run code”. — FR : Soldats, Dropnauts et colons réalistes : vraie marche et course, pieds qui suivent les pentes, arme portée en travers de la poitrine au repos, équipement propre à chaque rôle (médecin, génie, radio…). Construisez le Vestiaire et cliquez dessus pour choisir l'uniforme (Dropnauts, États-Unis, France, Allemagne, Royaume-Uni) et l'équipement de chaque type de soldat. Nécessite « Autoriser le code ».",
   "author": "Mickael",
   "script": "lanceur.js"

@@ -1,6 +1,6 @@
 // Port de l'arme au repos et en marche : en travers de la poitrine, canon vers le bas ; elle remonte dès qu'il faut s'en servir.
 // L'arme et les deux mains sont déplacées ensemble, donc les mains restent sur l'arme. Repère du buste du jeu : z = avant, y = haut.
-import { mat, mul } from "./membres.js?v=1.2.0";
+import { mat, mul } from "./membres.js?v=1.3.0";
 const COURTES = /Revolver|Pistol|Rpg|AtMissile|Recoilless|Thermobaric|Mortar|Knife|Launcher/i;
 const norme = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 const croix = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
