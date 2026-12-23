@@ -1,6 +1,7 @@
 // Le Vestiaire : un bâtiment (un seul par site) ; un clic dessus ouvre le menu qui habille les soldats, type par type.
-import { geometries, geometrie, squelette, poserHaut, PALETTE, DIM } from "./soldat.js?v=1.4.0";
-import { UNIFORMES, CAMOS, fiche, idTenue, EMPLACEMENTS, ROLES, permis, choixPour, valider, TAILLE, BANDE, motif, paletteDe, pieceTenue, morceauxTenue } from "./tenues.js?v=1.4.0";
+import { squelette, poserHaut, PALETTE, DIM } from "./soldat.js?v=1.5.0";
+import { UNIFORMES, CAMOS, fiche, idTenue, EMPLACEMENTS, ROLES, permis, choixPour, valider, TAILLE, BANDE, motif, paletteDe } from "./tenues.js?v=1.5.0";
+import { morceaux, fabriquer } from "./realiste.js?v=1.5.0";
 
 export const KIND = "mickael.soldats:vestiaire";
 const CLE = "soldatsRealistes.tenues";
@@ -8,7 +9,7 @@ const francais = () => { try { return (JSON.parse(localStorage.getItem("megaship
 const EN = {
   "Vestiaire": "Locker room", "Uniforme": "Uniform", "Équipement": "Gear", "Face / dos": "Front / back", "Même uniforme pour tous": "Same uniform for all", "Équipement prévu": "Default gear", "Fermer": "Close", "Glisser pour tourner, molette pour zoomer": "Drag to turn, wheel to zoom", "précédent": "previous", "suivant": "next",
   "Vert olive d'origine": "Original olive green", "États-Unis": "United States", "Camouflage multi-environnement": "Multi-terrain camouflage", "Camouflage Centre-Europe": "Central Europe camouflage", "Allemagne": "Germany", "Royaume-Uni": "United Kingdom", "Camouflage à coups de pinceau": "Brush-stroke camouflage",
-  "Tenues complètes": "Full outfits", "Uniformes": "Uniforms", "Filet complet": "Full ghillie", "Veste de filet": "Ghillie jacket", "Camouflage": "Camouflage", "D'origine": "Original", "Forêt": "Forest", "Jungle": "Jungle", "Désert": "Desert", "Neige": "Snow", "Ville": "Urban", "Nuit": "Night", "Cape légère": "Light cape", "Sapeur d'assaut": "Assault sapper", "Soudeur": "Welder", "Mécanicien": "Mechanic", "Masque de soudeur": "Welding mask", "Casque de chantier": "Hard hat", "Ceinture à outils": "Tool belt", "Tireur d'élite": "Sniper", "Démineur": "Bomb disposal", "Forces spéciales": "Special forces", "Protection chimique": "Chemical protection", "Hiver": "Winter",
+  "Tenues complètes": "Full outfits", "Uniformes": "Uniforms", "Filet complet": "Full ghillie", "Veste de filet": "Ghillie jacket", "Camouflage": "Camouflage", "D'origine": "Original", "Forêt": "Forest", "Jungle": "Jungle", "Désert": "Desert", "Neige": "Snow", "Ville": "Urban", "Nuit": "Night", "Cape légère": "Light cape", "Sapeur d'assaut": "Assault sapper", "Démolition": "Demolition", "Dépanneur de blindés": "Armour recovery", "Casque d'équipage de blindé": "Tank crew helmet", "Ceinture à outils": "Tool belt", "Tireur d'élite": "Sniper", "Démineur": "Bomb disposal", "Forces spéciales": "Special forces", "Protection chimique": "Chemical protection", "Hiver": "Winter",
   "Visage": "Face", "Ceinture": "Belt", "Visage nu": "Bare face", "Cagoule": "Balaclava", "Foulard tête de mort": "Skull scarf", "Foulard": "Scarf", "Masque à gaz": "Gas mask", "Lunettes de soleil": "Sunglasses", "Barbe": "Beard", "Peinture de camouflage": "Face paint",
   "Ceinture simple": "Plain belt", "Pistolet à l'étui": "Holstered pistol", "Couteau": "Knife", "Grenades": "Grenades", "Gourde": "Canteen", "Sacoches de chargeurs": "Magazine pouches", "Pistolet, couteau, grenades": "Pistol, knife, grenades",
   "Bonnet": "Beanie", "Capuche": "Hood", "Voile de filet": "Ghillie veil", "Casque de démineur": "Bomb disposal helmet", "Bouteilles d'air": "Air tanks", "Sans gilet": "No vest",
@@ -88,17 +89,17 @@ export function installer(api, etat, acces, noter) {
   }
   function mannequin(a, te) {
     const id = idTenue(te), U = fiche(id), P = paletteDe(PALETTE, U), mt = acces.materiau(id), camo = mt !== a.C.materiau; if (!camo) for (const k in P) if (P[k] === "M") P[k] = PALETTE[k];
-    const forme = (k, f) => { const c = id + camo + k; let g = a.geo.get(c); if (!g) a.geo.set(c, (g = f())); return g; };
-    const corps = a.geo.get(id + camo) || geometries(a.C, P, camo, U); a.geo.set(id + camo, corps);
-    const M = (g) => new a.Mesh(g, mt), gr = new a.C.Group(), { os, morceaux } = squelette(a.C);
-    for (const [k, o] of morceaux) o.add(M(corps[k])); for (const [k, o] of morceauxTenue(te)) os[o].add(M(forme(k, () => geometrie(a.C, pieceTenue(k, P, U), camo))));
-    poserHaut(os, [[0.12, -0.02, 0.27], [0.12, -0.02, -0.27]], { regard: 0.1 });
+    const forme = (k) => { const c = id + camo + k; let g = a.geo.get(c); if (g === undefined) a.geo.set(c, (g = fabriquer(a.C, k, 0, P, U, camo))); return g; };
+    if (a.geo.size > 160) { for (const g of a.geo.values()) g?.dispose(); a.geo.clear(); }
+    const gr = new a.C.Group(), { os } = squelette(a.C), lieux = { ...os };
+    poserHaut(os, [[0.1, -0.02, 0.27], [0.1, -0.02, -0.27]], { regard: 0.1 });
     os.racine.matrixAutoUpdate = true; os.racine.position.y = DIM.hanche; gr.add(os.racine);
-    for (const s of [1, -1]) {
-      const h = new a.C.Group(); h.position.set(0, DIM.hanche, s * 0.1); h.rotation.set(s * -0.05, 0, s * 0.09); h.add(M(corps.cuisse));
-      const b = new a.C.Group(); b.position.y = -DIM.cuisse; b.rotation.z = s > 0 ? -0.05 : -0.1; b.add(M(corps.tibia)); h.add(b);
-      const p = new a.C.Group(); p.position.y = -DIM.tibia; p.rotation.set(s * 0.05, s * -0.16, s > 0 ? -0.04 : 0.19); p.add(M(corps.pied)); b.add(p); gr.add(h);
+    for (const [s, k] of [[1, "D"], [-1, "G"]]) {
+      const h = (lieux["cuisse" + k] = new a.C.Group()); h.position.set(0, DIM.hanche, s * 0.092); h.rotation.set(s * -0.05, s * -0.12, s > 0 ? 0.13 : -0.1);
+      const b = (lieux["tibia" + k] = new a.C.Group()); b.position.y = -DIM.cuisse; b.rotation.z = s > 0 ? -0.16 : -0.06; h.add(b);
+      const p = (lieux["pied" + k] = new a.C.Group()); p.position.y = -DIM.tibia; p.rotation.set(s * 0.05, s * -0.12, s > 0 ? 0.03 : 0.16); b.add(p); gr.add(h);
     }
+    for (const m of morceaux(te)) { const g = forme(m.cle); if (g) lieux[m.os].add(new a.Mesh(g, mt)); }
     return gr;
   }
   const SRGB = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) { const e = i / 255; SRGB[i] = Math.round(255 * (e <= 0.0031308 ? e * 12.92 : 1.055 * e ** (1 / 2.4) - 0.055)); }

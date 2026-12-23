@@ -1,5 +1,5 @@
 // Version du mod : changer ce numéro force le navigateur à recharger les fichiers.
-const VERSION = "1.4.0-" + Date.now();
+const VERSION = "1.5.0-" + Date.now();
 
 export default async function setup(api) {
   const mod = await import(new URL("./soldats.js?v=" + VERSION, import.meta.url).href);

@@ -2,7 +2,7 @@
 // Les jambes viennent de demarche.js ; les mains suivent celles du jeu (arme, rechargement, grenade, pioche, caisse…).
 // Indépendant de la version de Three.js : les classes sont récupérées sur les objets du jeu.
 import * as F from "./formes.js?v=1.0.0";
-import { BANDE, TAILLE } from "./tenues.js?v=1.4.0";
+import { BANDE, TAILLE } from "./tenues.js?v=1.5.0";
 
 // ---------------------------------------------------------------- couleurs (sRGB → linéaire, comme le jeu)
 const lin = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map((v) => Math.pow(v / 255, 2.2));
@@ -104,7 +104,7 @@ export function poserHaut(os, mains, e) {
   os.tete.rotation.set(0, e.regard || 0, e.hoche || 0);
   for (let i = 0; i < 2; i++) {
     const s = i ? "G" : "D", cote = i ? -1 : 1, c = mains[i], ep = os["epaule" + s].position;
-    const dx = c[0] - ep.x, dy = c[1] - ep.y, dz = c[2] - ep.z, l1 = D.bras, l2 = D.avantBras + 0.03;
+    const dx = c[0] - ep.x, dy = c[1] - ep.y, dz = c[2] - ep.z, l1 = D.bras, l2 = e.avantBras || D.avantBras + 0.03;
     let d = Math.hypot(dx, dy, dz) || 1e-5; const u = [dx / d, dy / d, dz / d]; d = Math.min(l1 + l2 - 1e-3, Math.max(0.1, d));
     const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
     let p = [-0.45, -1, cote * 0.75]; const pu = p[0] * u[0] + p[1] * u[1] + p[2] * u[2];
@@ -114,7 +114,7 @@ export function poserHaut(os, mains, e) {
     const H = [u[0] * d - E[0], u[1] * d - E[1], u[2] * d - E[2]], hn = Math.hypot(...H) || 1;
     t2.set(H[0] / hn, H[1] / hn, H[2] / hn).applyQuaternion(bras.quaternion.clone().invert());
     coude.quaternion.setFromUnitVectors(va, t2);
-    os["main" + s].rotation.set(0, 0, -0.2);
+    os["main" + s].rotation.set(0, i ? -1.2 : 1.2, 0);                 // paume vers le corps
   }
   // touché / chute : choc, puis buste, tête et bras inertes
   if (e.chute > 0) {

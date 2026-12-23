@@ -56,31 +56,46 @@ def anneaux(amp,y0,l,s=95,o=0):     # plis serrés autour d'une articulation
     return g
 def lisse(a,b,x): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
 lin=lambda h: np.array([((h>>16)&255)/255,((h>>8)&255)/255,(h&255)/255],dtype=np.float32)**2.2
-PARTS={}
-def part(os,nom,f,lo,hi,pas,tris,mat,peint=None,occ=None):
+PARTS={}; GRP=['corps']
+def groupe(g): GRP[0]=g
+def cyl(c,ax,h,r,k=.002):
+    c=V(*c); ax=V(*ax); ax=ax/np.linalg.norm(ax)
+    def f(p): q=p-c; a=q@ax; d=np.stack([L(q-a[...,None]*ax)-(r-k),np.abs(a)-(h-k)],-1); return L(np.maximum(d,0))+np.minimum(d.max(-1),0)-k
+    return f
+def off(f,e): return lambda p: f(p)-e
+def part(os,nom,f,lo,hi,pas,tris,mat,peint=None,fin=0):
+    """fin : 0 = présent partout, 1 = absent de loin, 2 = seulement de près"""
     lo,hi=np.array(lo,float),np.array(hi,float); n=np.ceil((hi-lo)/pas).astype(int)+1
     ax=[lo[i]+np.arange(n[i])*pas for i in range(3)]; P=np.stack(np.meshgrid(*ax,indexing='ij'),-1).astype(np.float32)
     D=np.empty(P.shape[:3],np.float32)
     for i in range(0,n[0],16): D[i:i+16]=f(P[i:i+16])
-    v,t,_,_=marching_cubes(D,0,spacing=(pas,)*3); v=(v+lo).astype(np.float32); t=t[:,::-1] if False else t
-    if len(t)>tris: v,t=fs.simplify(v,t.astype(np.int32),target_reduction=1-tris/len(t),agg=3)
-    v=np.asarray(v,np.float32); t=np.asarray(t)
-    e=pas*.6; G=np.stack([f(v+d)-f(v-d) for d in np.eye(3,dtype=np.float32)*e],-1); N=G/np.maximum(L(G)[...,None],1e-9)
-    fn=np.cross(v[t[:,1]]-v[t[:,0]],v[t[:,2]]-v[t[:,0]]); 
-    if (fn*N[t[:,0]]).sum()<0: t=t[:,[0,2,1]]
-    PARTS[(os,nom)]=dict(v=v,n=N,t=t,f=f,mat=mat,peint=peint)
-    print(os,nom,len(v),len(t),flush=True)
+    b=[D[0].min(),D[-1].min(),D[:,0].min(),D[:,-1].min(),D[:,:,0].min(),D[:,:,-1].min()]
+    if min(b)<0: print('  !! coupé',GRP[0],os,nom,['x0','x1','y0','y1','z0','z1'][int(np.argmin(b))],round(min(b),4))
+    v0,t0,_,_=marching_cubes(D,0,spacing=(pas,)*3); v0=(v0+lo).astype(np.float32); e=pas*.6; N3=[]
+    for lod,k in enumerate((1,.27,.065)):
+        if lod>=3-fin: N3.append(None); continue
+        T=max(20,int(tris*k)); v,t=v0,t0
+        if len(t)>T: v,t=fs.simplify(v0,t0.astype(np.int32),target_reduction=1-T/len(t0),agg=3 if lod==0 else 5)
+        v=np.asarray(v,np.float32); t=np.asarray(t)
+        if len(t)<4: N3.append(None); continue
+        G=np.stack([f(v+d)-f(v-d) for d in np.eye(3,dtype=np.float32)*e*(1 if lod==0 else 2.5)],-1); N=G/np.maximum(L(G)[...,None],1e-9)
+        fn=np.cross(v[t[:,1]]-v[t[:,0]],v[t[:,2]]-v[t[:,0]])
+        if (fn*N[t[:,0]]).sum()<0: t=t[:,[0,2,1]]
+        N3.append((v,N,t))
+    PARTS[(GRP[0],os,nom)]=dict(lods=N3,f=f,mat=mat,peint=peint)
 def exporter(path):
-    O={}
-    for os in sorted({k[0] for k in PARTS}):
-        S=[p['f'] for k,p in PARTS.items() if k[0]==os]
-        for (o,nom),p in PARTS.items():
-            if o!=os: continue
-            v,n=p['v'],p['n']; oc=np.zeros(len(v),np.float32)
+    O={}; enc=lambda a: base64.b64encode(a.tobytes()).decode(); tot={}
+    for (g,os,nom),p in PARTS.items():
+        S=[q['f'] for k,q in PARTS.items() if k[1]==os and k[0] in (g,'corps')]; E=dict(os=os,nom=nom,mat=p['mat'],lods=[])
+        for lod,M in enumerate(p['lods']):
+            if M is None: E['lods'].append(0); continue
+            v,n,t=M; oc=np.zeros(len(v),np.float32)
             for h,w in ((.006,1.),(.015,.8),(.03,.6),(.055,.45)):
-                q=v+n*h; d=np.minimum.reduce([g(q) for g in S]); oc+=w*np.clip(1-d/h,0,1)
-            ao=np.clip(1-.42*oc,.22,1); ao=ao*(.86+.14*(n[:,1]*.5+.5))
+                q=v+n*h; d=np.minimum.reduce([f(q) for f in S]); oc+=w*np.clip(1-d/h,0,1)
+            ao=np.clip(1-.42*oc,.22 if lod==0 else .4,1)*(.86+.14*(n[:,1]*.5+.5))
             col=(p['peint'](v,n) if p['peint'] is not None else np.ones((len(v),3),np.float32))*ao[:,None]
-            s=float(np.abs(v).max())*1.0001; enc=lambda a: base64.b64encode(a.tobytes()).decode()
-            O.setdefault(os,[]).append(dict(nom=nom,mat=p['mat'],s=s,v=enc((v/s*32767).astype('<i2')),n=enc((n*127).astype('i1')),c=enc((np.clip(col,0,1)**(1/2.2)*255).astype('u1')),t=enc(p['t'].astype('<u2'))))
-    open(path,'w').write('// Généré par sculpt.py : maillages du soldat réaliste (positions, normales, ombrage, triangles)\nexport const MODELE = '+json.dumps(O,separators=(',',':'))+';\n')
+            sc=float(np.abs(v).max())*1.0001; nb=len(t)*(2 if os in('brasH','avantBras','main','cuisse','tibia','pied') else 1); tot.setdefault(g,[0,0,0])[lod]+=nb
+            E['lods'].append(dict(s=round(sc,5),v=enc((v/sc*32767).astype('<i2')),n=enc((n*127).astype('i1')),c=enc((np.clip(col,0,1)**(1/2.2)*255).astype('u1')),t=enc(t.astype('<u2'))))
+        O.setdefault(g,[]).append(E)
+    open(path,'w').write('// Généré par outils/soldat.py : pièces sculptées du soldat réaliste, en trois niveaux de détail\nexport const MODELE = '+json.dumps(O,separators=(',',':'))+';\n')
+    for g,x in tot.items(): print(g,x)

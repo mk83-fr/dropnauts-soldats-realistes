@@ -2,15 +2,17 @@
 // Soldats et Dropnauts : corps articulé complet. Colons et civils : leur corps, leurs vêtements et leurs outils restent
 // ceux du jeu, avec des jambes articulées (genoux, pieds) et une vraie démarche.
 // Le comportement (déplacements, tirs, collisions) reste celui du jeu.
-import { geometries, geometrie, geometriesColon, squelette, poserHaut, PALETTE, DIM } from "./soldat.js?v=1.4.0";
-import { nouvelleDemarche, avancer, poserJambes, resoudre, doux, lerp } from "./demarche.js?v=1.4.0";
-import { UNIFORMES, fiche, idTenue, TAILLE, motif, paletteDe, densite, tenueDe, pieceTenue, morceauxTenue } from "./tenues.js?v=1.4.0";
-import { poidsPort, deplacement } from "./port.js?v=1.4.0";
-import { installer } from "./vestiaire.js?v=1.4.0";
-import { mat, mul, segment, elan, TOURNE } from "./membres.js?v=1.4.0";
+import { geometriesColon, squelette, poserHaut, PALETTE, DIM } from "./soldat.js?v=1.5.0";
+import { nouvelleDemarche, avancer, poserJambes, resoudre, doux, lerp } from "./demarche.js?v=1.5.0";
+import { UNIFORMES, fiche, idTenue, TAILLE, motif, paletteDe, tenueDe } from "./tenues.js?v=1.5.0";
+import { poidsPort, deplacement } from "./port.js?v=1.5.0";
+import { morceaux, fabriquer, estPeau, TEINTES, orienterMain, prise } from "./realiste.js?v=1.5.0";
+import { installer } from "./vestiaire.js?v=1.5.0";
+import { mat, mul, segment, elan, TOURNE } from "./membres.js?v=1.5.0";
 
-const VERSION = "1.4.0";
-const REGLAGES = { filets: 8, soldats: 48, colons: 160, garde: 2.5 };
+const VERSION = "1.5.0";
+// niveaux de détail : nombre de soldats au plus par niveau, et taille à l'écran (pixels par mètre) à partir de laquelle ils servent
+const REGLAGES = { niveaux: [{ max: 6, pixels: 95 }, { max: 18, pixels: 42 }, { max: 48, pixels: 0 }], soldats: 48, colons: 160, garde: 2.5 };
 const PALETTE_ENNEMI = { ...PALETTE, treillis: 0x4a4a44, treillisSombre: 0x37372f, gilet: 0x2e2e2a, poche: 0x3a3a34, casque: 0x34342e, sangle: 0x26241f, gants: 0x1f1e1b };
 
 export default function setup(api) {
@@ -90,27 +92,30 @@ export default function setup(api) {
     const U = fiche(uni); if (!U?.motif) return C.materiau; if (!C.Texture && !(C.Texture = classeImage())) return C.materiau;
     let m = materiaux.get(U.motif);
     if (!m) {
-      const t = new C.Texture(motif(U.motif), TAILLE, TAILLE); t.colorSpace = "srgb"; t.magFilter = 1006; t.minFilter = 1008; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+      const t = new C.Texture(motif(U.motif), TAILLE, TAILLE); t.colorSpace = "srgb"; t.wrapS = 1000; t.magFilter = 1006; t.minFilter = 1008; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
       m = C.materiau.clone(); m.map = t; materiaux.set(U.motif, m);
     }
     return m;
   }
-  const famille = (r) => (r.cle === "ennemi" ? "ennemi" : idTenue(r.tenue) + (r.loin && UNIFORMES[r.tenue.uniforme].dense ? "~" : ""));
+  const famille = (r) => (r.cle === "ennemi" ? "ennemi" : idTenue(r.tenue));
   const palette = (f) => (f === "ennemi" ? PALETTE_ENNEMI : paletteDe(PALETTE, fiche(f)));
-  function lotsDe(nom) {
-    if (lots[nom]) return lots[nom];
-    const cle = nom.replace("~", ""), fin = nom === cle ? 1 : 0.4, avec = (f) => { densite(fin); try { return f(); } finally { densite(1); } };
-    const o = {}, soldat = cle !== "colon", camo = soldat && cle !== "ennemi" && materiauDe(cle) !== C.materiau, cap = soldat ? REGLAGES.soldats : REGLAGES.colons;
-    const P = soldat && palette(cle); if (soldat && !camo) for (const k in P) if (P[k] === "M") P[k] = PALETTE[k];
-    const g = soldat ? avec(() => geometries(C, P, camo, cle === "ennemi" ? null : fiche(cle))) : geometriesColon(C);
-    for (const k of Object.keys(g)) o[k] = lot(nom + ":" + k, g[k], k === "torse" || k === "tete" ? cap : cap * 2, !soldat, camo ? materiauDe(cle) : C.materiau);
-    // pièces d'équipement : fabriquées seulement quand quelqu'un les porte
-    if (soldat) Object.defineProperty(o, "piece", { value: (k) => o[k] || (o[k] = lot(nom + ":" + k, avec(() => geometrie(C, pieceTenue(k, P, cle === "ennemi" ? UNIFORMES.dropnauts : fiche(cle)), camo)), k.startsWith("epaules") ? cap * 2 : cap, false, camo ? materiauDe(cle) : C.materiau)) });
-    return (lots[nom] = o);
+  // lot d'un morceau de soldat, fabriqué seulement quand quelqu'un le porte ; un lot par tenue, niveau de détail et morceau
+  function lotSoldat(f, lod, cle) {
+    const nom = f + "#" + lod, o = lots[nom] || (lots[nom] = { __proto__: null }); if (cle in o) return o[cle];
+    const mt = f === "ennemi" ? C.materiau : materiauDe(f), camo = mt !== C.materiau, P = palette(f); if (!camo) for (const k in P) if (P[k] === "M") P[k] = PALETTE[k];
+    const g = fabriquer(C, cle, lod, P, f === "ennemi" ? UNIFORMES.dropnauts : fiche(f), camo);
+    return (o[cle] = g && lot(nom + ":" + cle, g, REGLAGES.niveaux[lod].max, estPeau(cle), mt));
   }
-  function viderLots() { if (lots) for (const k in lots) for (const j in lots[k] || {}) { const l = lots[k][j]; l.m.parent?.remove(l.m); l.m.geometry.dispose(); l.m.dispose?.(); } for (const m of materiaux.values()) { m.map?.dispose(); m.dispose(); } materiaux.clear(); lots = null; }
+  // les morceaux que plus personne ne porte sont libérés au bout d'une minute
+  function menage() { for (const k in lots) for (const j in k === "colon" ? {} : lots[k]) { const l = lots[k][j]; if (!l) continue; if (l.n) l.vu = tReel; else if (tReel - (l.vu || (l.vu = tReel)) > 60) { l.m.parent?.remove(l.m); l.m.geometry.dispose(); l.m.dispose?.(); delete lots[k][j]; } } }
+  function lotsColon() {
+    if (lots.colon) return lots.colon; const o = {}, g = geometriesColon(C);
+    for (const k of Object.keys(g)) o[k] = lot("colon:" + k, g[k], REGLAGES.colons * 2, true);
+    return (lots.colon = o);
+  }
+  function viderLots() { if (lots) for (const k in lots) for (const j in lots[k] || {}) { const l = lots[k][j]; if (!l) continue; l.m.parent?.remove(l.m); l.m.geometry.dispose(); l.m.dispose?.(); } for (const m of materiaux.values()) { m.map?.dispose(); m.dispose(); } materiaux.clear(); lots = null; }
   function ecrire(l, m, coul) {
-    if (l.n >= l.cap) return; l.m.instanceMatrix.array.set(m, l.n * 16);
+    if (!l || l.n >= l.cap) return; l.m.instanceMatrix.array.set(m, l.n * 16);
     if (coul) l.m.instanceColor.array.set(coul, l.n * 3); l.n++;
   }
 
@@ -127,7 +132,7 @@ export default function setup(api) {
       if (!u.mesh.visible && !r) continue;
       v.copy(u.mesh.position).project(cam);
       const marge = r ? 1.6 : 1.25; if (v.z > 1 || Math.abs(v.x) > marge || Math.abs(v.y) > marge) continue;
-      (c ? col : sol).push([u.mesh.position.distanceToSquared(cam.position) * (r ? 0.75 : 1), u]);
+      (c ? col : sol).push([(cam.isPerspectiveCamera ? u.mesh.position.distanceToSquared(cam.position) : v.x * v.x + v.y * v.y) * (r ? 0.75 : 1), u]);
     }
     const tri = (a, b) => a[0] - b[0];
     for (const [l, max, c] of [[sol, REGLAGES.soldats, false], [col, REGLAGES.colons, true]]) {
@@ -139,19 +144,25 @@ export default function setup(api) {
         r.vu = now; r.d2 = l[i][0];
       }
     }
-    // tenues très détaillées : version complète pour les plus proches de la caméra seulement
-    const F = []; for (const r of suivis.values()) if (r.tenue && UNIFORMES[r.tenue.uniforme].dense) F.push(r);
-    if (F.length > REGLAGES.filets) F.sort((a, b) => a.d2 - b.d2); F.forEach((r, i) => { r.loin = i >= REGLAGES.filets; });
+    // niveau de détail : d'après la taille des soldats à l'écran, puis les plus proches du centre de la vue d'abord
+    const S = []; for (const r of suivis.values()) if (r.tenue && r.vu === now) S.push(r); S.sort((a, b) => a.d2 - b.d2);
+    const N = REGLAGES.niveaux, hautEcran = window.__game?.pr?.renderer?.domElement?.height || 1080; let k = 0, pris = 0;
+    for (const r of S) { const px = r.pixels(cam, hautEcran); while (k < 2 && (pris >= N[k].max || px < N[k].pixels * (r.lod <= k ? 0.85 : 1))) { k++; pris = 0; } r.lod = k; pris++; }
     // on ne relâche quelqu'un qu'après un vrai délai : une absence d'une image ne doit jamais faire réapparaître l'ancien modèle
     for (const [u, r] of suivis) if (!vues.has(u) || now - r.vu > REGLAGES.garde || (r.colon && (u.dead || u.downed))) lacher(u, r);
     etat.colons = [...suivis.values()].filter((r) => r.colon).length; etat.actifs = suivis.size - etat.colons;
   }
   function prendre(u, colon) {
     const r = { body: u.body, colon, G: nouvelleDemarche(u.id || 0), image: -1, vu: tReel, elan: mat(), haut: mat(), arme: mat(), arme2: mat(), depl: mat(), port: 0, corps: mat(), mort: 0, mains: [[0, 0, 0], [0, 0, 0]], cle: u.side === "hostile" ? "ennemi" : "ami" };
-    if (colon) r.couleurs = couleursJambe(u); else { Object.assign(r, squelette(C)); habiller(u, r); }
+    if (colon) r.couleurs = couleursJambe(u); else {
+      r.os = squelette(C).os; r.membres = {}; for (const k of ["cuisse", "tibia", "pied"]) for (const c of ["D", "G"]) r.membres[k + c] = mat();
+      r.lod = 2; r.teinte = TEINTES[(u.look?.skin || 0) % TEINTES.length];
+      r.pixels = (cam, h) => { const e = u.mesh.scale.y || 1; if (cam.isPerspectiveCamera) return (e * h * cam.projectionMatrix.elements[5]) / 2 / Math.max(0.1, u.mesh.position.distanceTo(cam.position)); return (e * h * cam.projectionMatrix.elements[5]) / 2; };
+      habiller(u, r);
+    }
     elan(0, 0, 0, 0, 0, r.elan); suivis.set(u, r); etat.prises++; masquer(u, r); return r;
   }
-  function habiller(u, r) { r.role = u.role; r.tenue = tenueDe(u, etat.tenues); r.equipement = morceauxTenue(r.tenue).map(([k, os]) => [k, r.os[os]]); }
+  function habiller(u, r) { r.role = u.role; r.tenue = tenueDe(u, etat.tenues); r.equipement = morceaux(r.tenue).map((m) => [m.cle, r.membres[m.os] || r.os[m.os].matrixWorld.elements, estPeau(m.cle)]); }
   etat.rhabiller = () => { for (const [u, r] of suivis) if (!r.colon) habiller(u, r); };
   function masquer(u, r) {
     if (!r.colon && r.role !== u.role) habiller(u, r);
@@ -240,16 +251,17 @@ export default function setup(api) {
 
   // ------------------------------------------------------------ dessin d'une personne
   const M2 = mat(), M3 = mat();
+  // les colons vont dans leurs lots ; pour un soldat (L nul) on garde les matrices de ses membres
   function jambes(u, r, W, L, coul) {
     mul(W, TOURNE, r.corps);
     for (let i = 0; i < 2; i++) {
-      const p = r.G.p[i]; let x = p.kx - p.hx, y = p.ky - p.hy, z = p.kz - p.hz, n = Math.hypot(x, y, z) || 1;
-      ecrire(L.cuisse, mul(r.corps, segment(x / n, y / n, z / n, p.hx, p.hy, p.hz, M2), M3), coul?.[0]);
+      const p = r.G.p[i], c = i ? "G" : "D", S = !L && r.membres; let x = p.kx - p.hx, y = p.ky - p.hy, z = p.kz - p.hz, n = Math.hypot(x, y, z) || 1;
+      segment(x / n, y / n, z / n, p.hx, p.hy, p.hz, M2); if (S) mul(r.corps, M2, S["cuisse" + c]); else ecrire(L.cuisse, mul(r.corps, M2, M3), coul?.[0]);
       x = p.x - p.kx; y = p.y - p.ky; z = p.z - p.kz; n = Math.hypot(x, y, z) || 1;
-      ecrire(L.tibia, mul(r.corps, segment(x / n, y / n, z / n, p.kx, p.ky, p.kz, M2), M3), coul?.[1]);
+      segment(x / n, y / n, z / n, p.kx, p.ky, p.kz, M2); if (S) mul(r.corps, M2, S["tibia" + c]); else ecrire(L.tibia, mul(r.corps, M2, M3), coul?.[1]);
       const ct = Math.cos(p.tangage), st = Math.sin(p.tangage), cl = Math.cos(-p.lacet), sl = Math.sin(-p.lacet);
       M2[0] = cl * ct; M2[1] = st; M2[2] = -sl * ct; M2[3] = 0; M2[4] = -cl * st; M2[5] = ct; M2[6] = sl * st; M2[7] = 0; M2[8] = sl; M2[9] = 0; M2[10] = cl; M2[11] = 0; M2[12] = p.x; M2[13] = p.y; M2[14] = p.z; M2[15] = 1;
-      ecrire(L.pied, mul(r.corps, M2, M3), coul?.[2]);
+      if (S) mul(r.corps, M2, S["pied" + c]); else ecrire(L.pied, mul(r.corps, M2, M3), coul?.[2]);
     }
   }
   function dessiner(u, r) {
@@ -259,15 +271,15 @@ export default function setup(api) {
     if (z) { W = z.W[0]; H = z.W[3]; } else { u.body.upper.updateWorldMatrix(true, false); W = u.mesh.matrixWorld.elements; H = u.body.upper.matrixWorld.elements; }
     calculer(u, r); mul(H, r.elan, r.haut); accessoires(r);
     if (r.colon) {
-      jambes(u, r, W, lotsDe("colon"), r.couleurs || BLANC);
+      jambes(u, r, W, lotsColon(), r.couleurs || BLANC);
       if (z) z.P.leaves.forEach((k, i) => {         // le buste dessiné par le jeu suit la démarche
         if (k.k !== "upper") return; const tex = z.pool.bm[k.bm]._matricesTexture; if (!tex) return;
         mul(r.haut, k.ident ? IDENT : k.lm, tex.image.data, z.ids[i] * 16); tex.needsUpdate = true;
       });
       return;
     }
-    const L = lotsDe(famille(r)); jambes(u, r, W, L);
-    const al = u.anim?.al, m = r.mains, lg = 0.27;
+    jambes(u, r, W, null);
+    const al = u.anim?.al, m = r.mains, arme = al && u.anim.hlId && u.anim.hl && !u.carrying && u.toolSwing == null && !u.dead && !u.downed ? u.anim.hl : null, lg = arme ? 0.31 : 0.27;
     const q = deplacement(u, r, r.depl);
     for (let i = 0; i < 2; i++) {
       const h = manche(u, i); let x, y, zz;
@@ -275,11 +287,14 @@ export default function setup(api) {
       if (q && !h) { const a = x, b = y, c = zz; x = q[0] * a + q[4] * b + q[8] * c + q[12]; y = q[1] * a + q[5] * b + q[9] * c + q[13]; zz = q[2] * a + q[6] * b + q[10] * c + q[14]; }
       m[i][0] = zz; m[i][1] = y; m[i][2] = -x;
     }
+    // l'arme donne la position des poignets et le sens des mains
+    let T = null;
+    if (arme) { const v = (k) => { let x = arme[k], y = arme[k + 1], z = arme[k + 2]; if (q) { const a = x, b = y, c = z; x = q[0] * a + q[4] * b + q[8] * c; y = q[1] * a + q[5] * b + q[9] * c; z = q[2] * a + q[6] * b + q[10] * c; } return [z, y, -x]; }; T = prise(m[1], m[0], v(0), v(4)); m[1] = T.G.poignet; m[0] = T.D.poignet; }
     const calme = (u.anim?.idle || 0) * (1 - (u.anim?.aim || 0));
-    poserHaut(r.os, m, { chute: r.mort, coteChute: (u.id || 0) & 1 ? 1 : -1, regard: -r.G.torsion * 0.8 + calme * 0.45 * Math.sin((tJeu || 0) * 0.35 + r.G.graine) * doux(Math.sin((tJeu || 0) * 0.23 + r.G.graine * 2) * 2), hoche: -r.G.penche * 0.6 });
+    poserHaut(r.os, m, { chute: r.mort, coteChute: (u.id || 0) & 1 ? 1 : -1, regard: -r.G.torsion * 0.8 + calme * 0.45 * Math.sin((tJeu || 0) * 0.35 + r.G.graine) * doux(Math.sin((tJeu || 0) * 0.23 + r.G.graine * 2) * 2), hoche: -r.G.penche * 0.6, avantBras: arme ? 0.25 : 0 });
+    if (T) { orienterMain(r.os, "G", T.G.doigts, T.G.paume); orienterMain(r.os, "D", T.D.doigts, T.D.paume); }
     mul(r.haut, TOURNE, M3); r.os.racine.matrix.fromArray(M3); r.os.racine.updateMatrixWorld(true);
-    for (const [k, g] of r.morceaux) ecrire(L[k], g.matrixWorld.elements);
-    for (const [k, g] of r.equipement) ecrire(L.piece(k), g.matrixWorld.elements);
+    const f = famille(r); for (const [k, g, peau] of r.equipement) ecrire(lotSoldat(f, r.lod, k), g, peau ? r.teinte : null);
   }
   const IDENT = Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), BLANC = [[0.12, 0.12, 0.1], [0.12, 0.12, 0.1], [0.03, 0.03, 0.03]].map((c) => Float32Array.from(c));
 
@@ -291,15 +306,16 @@ export default function setup(api) {
     if (g.pr?.camera && camera !== g.pr.camera) { return suivis.size > 0; }
     image++; const now = performance.now() / 1000; tReel = now;
     const t = typeof g.time === "number" ? g.time : now; dt = tJeu === null ? 0 : Math.max(0, Math.min(0.25, t - tJeu)); tJeu = t;
+    if (now - (menage.t || 0) > 10) { menage.t = now; menage(); }
     if (now - (avant.t || 0) > 0.25) { avant.t = now; camera.updateMatrixWorld?.(); choisir(g, camera); }
     for (const [u, r] of suivis) { r.cache = !u.mesh.visible; masquer(u, r); }
     return true;
   }
   function apres() {
     if (!lots) return;
-    for (const k in lots) for (const j in lots[k] || {}) lots[k][j].n = 0;
+    for (const k in lots) for (const j in lots[k] || {}) if (lots[k][j]) lots[k][j].n = 0;
     for (const [u, r] of suivis) try { dessiner(u, r); } catch (err) { noter(err); }
-    for (const k in lots) for (const j in lots[k] || {}) { const l = lots[k][j]; l.m.count = l.n; l.m.visible = l.n > 0; l.m.instanceMatrix.needsUpdate = true; if (l.m.instanceColor) l.m.instanceColor.needsUpdate = true; }
+    for (const k in lots) for (const j in lots[k] || {}) { const l = lots[k][j]; if (!l) continue; l.m.count = l.n; l.m.visible = l.n > 0; l.m.instanceMatrix.needsUpdate = true; if (l.m.instanceColor) l.m.instanceColor.needsUpdate = true; }
   }
   // Le jeu refait ses crochets de rendu à chaque carte : on se branche autour de celui qui dessine les corps, et on revérifie.
   function brancher() {
