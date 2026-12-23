@@ -41,3 +41,43 @@ Mouvements réalistes pour les **soldats, les Dropnauts et les colons**.
 
 ## Installation
 Ajoute `https://mk83-fr.github.io/dropnauts-soldats-realistes/mod.json` dans le gestionnaire de mods, ou copie le dossier sous le nom `mickael.soldats` dans le dossier des mods (version Steam), puis autorise le code du mod.
+
+## 1.5.0 (English / Français)
+
+**English**
+
+### NEW SOLDIER MODELS
+
+- Every soldier type has a new sculpted 3D model: face, hands, cloth folds, vests, helmets and packs.
+- Three levels of detail: the full model up close, lighter ones far away.
+### NEW: LOCKER ROOM
+
+- New building (one per site). Click it to dress each soldier type in front of a rotating 3D soldier. Your choices carry over between campaigns.
+- Uniforms: Dropnauts, United States, France, Germany, United Kingdom.
+- Full outfits reserved for their role: ghillie suits for the sniper; bomb disposal, assault sapper, demolition and armour recovery for the engineer; special forces, chemical protection and winter gear.
+- Camouflage for every outfit: Forest, Jungle, Desert, Snow, Urban, Night.
+- Headgear, faces, packs, vests, shoulder pads, belts and insignia to choose.
+### MOVEMENT AND GEAR
+
+- Each role carries its own gear: medical pack, engineer tools, long-antenna radio, ammo box.
+- Weapons are carried across the chest at rest and when walking, and come up to aim.
+- Feet follow the slope of the ground.
+
+**Français**
+
+### NOUVEAUX MODÈLES DE SOLDATS
+
+- Tous les types de soldats ont un nouveau modèle 3D sculpté : visage, mains, plis du tissu, gilets, casques et sacs.
+- Trois niveaux de détail : le modèle complet de près, des versions allégées au loin.
+### NOUVEAU : LE VESTIAIRE
+
+- Nouveau bâtiment (un par site). Cliquez dessus pour habiller chaque type de soldat devant un soldat 3D qui tourne. Vos choix sont gardés d'une partie à l'autre.
+- Uniformes : Dropnauts, États-Unis, France, Allemagne, Royaume-Uni.
+- Tenues complètes réservées à leur rôle : filets de camouflage pour le tireur d'élite ; démineur, sapeur d'assaut, démolition et dépanneur de blindés pour le génie ; forces spéciales, protection chimique et hiver.
+- Camouflage au choix pour toutes les tenues : forêt, jungle, désert, neige, ville, nuit.
+- Coiffes, visages, sacs, gilets, épaulières, ceintures et insignes au choix.
+### MOUVEMENT ET ÉQUIPEMENT
+
+- Chaque rôle porte son équipement : sac de soins, outils du génie, radio à grande antenne, caisson à munitions.
+- L'arme est portée en travers de la poitrine au repos et en marche, et remonte pour viser.
+- Les pieds suivent la pente du terrain.
