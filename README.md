@@ -1,4 +1,4 @@
-# Soldats réalistes / Realistic Soldiers (mod Dropnauts) — v1.5.1
+# Soldats réalistes / Realistic Soldiers (mod Dropnauts) — v1.5.2
 
 Mouvements réalistes pour les **soldats, les Dropnauts et les colons**.
 
@@ -6,6 +6,9 @@ Mouvements réalistes pour les **soldats, les Dropnauts et les colons**.
 - **Soldats et Dropnauts** : corps articulé complet. Les mains tiennent la vraie arme du jeu (rechargement, grenade, pioche, caisse).
 - **Colons et civils** : ils gardent leurs vêtements, sacs et outils, avec des jambes articulées et des bras qui se balancent ; assis, à genoux et au travail, les pieds se posent au sol.
 - Le comportement (déplacements, tirs, collisions) reste celui du jeu.
+
+## 1.5.2
+- Compatibilité avec les mods qui changent l'apparence des soldats (Droids, Droids+…) : ils gardent leur modèle, sans soldat humain par-dessus. / Compatible with mods that reskin units (Droids, Droids+…): no more human soldier drawn on top.
 
 ## 1.5.1
 - **Vestiaire** : remis à la taille des autres bâtiments (5 × 8 m) ; le jeu le réduisait à 2 m. / **Locker room**: now the right size (5 × 8 m).

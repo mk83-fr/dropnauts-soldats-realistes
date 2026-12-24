@@ -2,15 +2,15 @@
 // Soldats et Dropnauts : corps articulé complet. Colons et civils : leur corps, leurs vêtements et leurs outils restent
 // ceux du jeu, avec des jambes articulées (genoux, pieds) et une vraie démarche.
 // Le comportement (déplacements, tirs, collisions) reste celui du jeu.
-import { geometriesColon, squelette, poserHaut, PALETTE, DIM } from "./soldat.js?v=1.5.1";
-import { nouvelleDemarche, avancer, poserJambes, resoudre, doux, lerp } from "./demarche.js?v=1.5.1";
-import { UNIFORMES, fiche, idTenue, TAILLE, motif, paletteDe, tenueDe } from "./tenues.js?v=1.5.1";
-import { poidsPort, deplacement } from "./port.js?v=1.5.1";
-import { morceaux, fabriquer, estPeau, TEINTES, orienterMain, prise } from "./realiste.js?v=1.5.1";
-import { installer } from "./vestiaire.js?v=1.5.1";
-import { mat, mul, segment, elan, TOURNE } from "./membres.js?v=1.5.1";
+import { geometriesColon, squelette, poserHaut, PALETTE, DIM } from "./soldat.js?v=1.5.2";
+import { nouvelleDemarche, avancer, poserJambes, resoudre, doux, lerp } from "./demarche.js?v=1.5.2";
+import { UNIFORMES, fiche, idTenue, TAILLE, motif, paletteDe, tenueDe } from "./tenues.js?v=1.5.2";
+import { poidsPort, deplacement } from "./port.js?v=1.5.2";
+import { morceaux, fabriquer, estPeau, TEINTES, orienterMain, prise } from "./realiste.js?v=1.5.2";
+import { installer } from "./vestiaire.js?v=1.5.2";
+import { mat, mul, segment, elan, TOURNE } from "./membres.js?v=1.5.2";
 
-const VERSION = "1.5.1";
+const VERSION = "1.5.2";
 // niveaux de détail : nombre de soldats au plus par niveau, et taille à l'écran (pixels par mètre) à partir de laquelle ils servent
 const REGLAGES = { niveaux: [{ max: 6, pixels: 95 }, { max: 18, pixels: 42 }, { max: 48, pixels: 0 }], soldats: 48, colons: 160, garde: 2.5 };
 const PALETTE_ENNEMI = { ...PALETTE, treillis: 0x4a4a44, treillisSombre: 0x37372f, gilet: 0x2e2e2a, poche: 0x3a3a34, casque: 0x34342e, sangle: 0x26241f, gants: 0x1f1e1b };
@@ -121,6 +121,12 @@ export default function setup(api) {
 
   // ------------------------------------------------------------ choix des personnes à animer
   const homme = (u) => u && u.body?.legL && u.body.upper && u.mesh?.parent && !u.isVehicle && !u.isDrone && !u._zm && !u._zTenueMesh && !u.pooled && !u.charred;
+  // Soldat habillé par un autre mod (Droids, Droids+…) : le jeu ne met qu'une pièce par jambe ; s'il y en a d'autres, on lui laisse son apparence.
+  const habilleAilleurs = (u) => {
+    const b = u.body, l = b.pool?.leaves;
+    for (const g of [b.legL, b.legR]) { let n = 0; for (const e of g.children) { if (l ? l.some((f) => f.m === e) : e.isMesh && ++n === 1) continue; let piece = false; e.traverse((o) => { if (o.isMesh || o.isSprite) piece = true; }); if (piece) return true; } }
+    return false;
+  };
   const estColon = (u) => !!(u.civilian || u.colonist || u.role === "civilian");
   function choisir(g, cam) {
     const now = tReel, sol = [], col = [], v = choisir.v || (choisir.v = cam.position.clone());
@@ -128,6 +134,7 @@ export default function setup(api) {
     for (const liste of [g.units, g.corpses]) for (const u of liste || []) {
       if (vues.has(u) || !homme(u)) continue; vues.add(u);
       const r = suivis.get(u), c = estColon(u);
+      if (habilleAilleurs(u)) { if (r) lacher(u, r, true); continue; }
       if (c ? u.dead || u.downed || !u.alive || u.body.robe : u.weapon === "unarmed" || u.body.armsBaked) continue;
       if (!u.mesh.visible && !r) continue;
       v.copy(u.mesh.position).project(cam);
@@ -185,9 +192,10 @@ export default function setup(api) {
       for (const e of c.children) e.updateMatrixWorld(true);
     }
   }
-  function lacher(u, r) {
+  // « ailleurs » : un autre mod vient de l'habiller, le corps humain du jeu reste donc caché
+  function lacher(u, r, ailleurs) {
     suivis.delete(u); const b = r.body;
-    try { for (const m of morceauxJeu(b, r.colon)) m.visible = true; if (u._bp && typeof u._bp === "object") u._bp.wOk = false; } catch (err) { noter(err); }
+    try { if (!ailleurs) for (const m of morceauxJeu(b, r.colon)) m.visible = true; if (u._bp && typeof u._bp === "object") u._bp.wOk = false; } catch (err) { noter(err); }
   }
   function lacherTout() { for (const [u, r] of [...suivis]) lacher(u, r); }
   // couleurs du pantalon, du bas de jambe et des chaussures, lues sur la jambe du jeu

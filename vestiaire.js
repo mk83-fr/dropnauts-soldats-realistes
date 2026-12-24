@@ -1,7 +1,7 @@
 // Le Vestiaire : un bâtiment (un seul par site) ; un clic dessus ouvre le menu qui habille les soldats, type par type.
-import { squelette, poserHaut, PALETTE, DIM } from "./soldat.js?v=1.5.1";
-import { UNIFORMES, CAMOS, fiche, idTenue, EMPLACEMENTS, ROLES, permis, choixPour, valider, TAILLE, BANDE, motif, paletteDe } from "./tenues.js?v=1.5.1";
-import { morceaux, fabriquer } from "./realiste.js?v=1.5.1";
+import { squelette, poserHaut, PALETTE, DIM } from "./soldat.js?v=1.5.2";
+import { UNIFORMES, CAMOS, fiche, idTenue, EMPLACEMENTS, ROLES, permis, choixPour, valider, TAILLE, BANDE, motif, paletteDe } from "./tenues.js?v=1.5.2";
+import { morceaux, fabriquer } from "./realiste.js?v=1.5.2";
 
 export const KIND = "mickael.soldats:vestiaire";
 const CLE = "soldatsRealistes.tenues";
