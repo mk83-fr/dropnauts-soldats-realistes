@@ -2,15 +2,15 @@
 // Soldats et Dropnauts : corps articulé complet. Colons et civils : leur corps, leurs vêtements et leurs outils restent
 // ceux du jeu, avec des jambes articulées (genoux, pieds) et une vraie démarche.
 // Le comportement (déplacements, tirs, collisions) reste celui du jeu.
-import { geometriesColon, squelette, poserHaut, PALETTE, DIM } from "./soldat.js?v=1.5.2";
-import { nouvelleDemarche, avancer, poserJambes, resoudre, doux, lerp } from "./demarche.js?v=1.5.2";
-import { UNIFORMES, fiche, idTenue, TAILLE, motif, paletteDe, tenueDe } from "./tenues.js?v=1.5.2";
-import { poidsPort, deplacement } from "./port.js?v=1.5.2";
-import { morceaux, fabriquer, estPeau, TEINTES, orienterMain, prise } from "./realiste.js?v=1.5.2";
-import { installer } from "./vestiaire.js?v=1.5.2";
-import { mat, mul, segment, elan, TOURNE } from "./membres.js?v=1.5.2";
+import { geometriesColon, squelette, poserHaut, PALETTE, DIM } from "./soldat.js?v=1.6.0";
+import { nouvelleDemarche, avancer, poserJambes, resoudre, doux, lerp } from "./demarche.js?v=1.6.0";
+import { UNIFORMES, fiche, idTenue, TAILLE, motif, paletteDe, tenueDe } from "./tenues.js?v=1.6.0";
+import { poidsPort, deplacement } from "./port.js?v=1.6.0";
+import { morceaux, fabriquer, estPeau, TEINTES, orienterMain, prise } from "./realiste.js?v=1.6.0";
+import { installer } from "./vestiaire.js?v=1.6.0";
+import { mat, mul, segment, elan, TOURNE } from "./membres.js?v=1.6.0";
 
-const VERSION = "1.5.2";
+const VERSION = "1.5.3";
 // niveaux de détail : nombre de soldats au plus par niveau, et taille à l'écran (pixels par mètre) à partir de laquelle ils servent
 const REGLAGES = { niveaux: [{ max: 6, pixels: 95 }, { max: 18, pixels: 42 }, { max: 48, pixels: 0 }], soldats: 48, colons: 160, garde: 2.5 };
 const PALETTE_ENNEMI = { ...PALETTE, treillis: 0x4a4a44, treillisSombre: 0x37372f, gilet: 0x2e2e2a, poche: 0x3a3a34, casque: 0x34342e, sangle: 0x26241f, gants: 0x1f1e1b };
@@ -119,6 +119,15 @@ export default function setup(api) {
     if (coul) l.m.instanceColor.array.set(coul, l.n * 3); l.n++;
   }
 
+  // ------------------------------------------------------------ vue à la première personne (mod « Première personne »)
+  // Elle dessine le monde avec sa propre caméra : c'est alors elle qui commande, pas celle du jeu.
+  const premiere = () => { const f = window.__fpv; return f?.S?.on && f.S.k > 0 && f.cam ? f : null; };
+  let vue1 = null;
+  // relief ajouté par ce mod sous les pieds
+  const bosse = (x, z) => { const l = vue1?.S.modern && vue1.land; if (!l || typeof l.bump !== "function") return 0; const b = l.bump(x, z); return b > 0.01 ? b : 0; };
+  // un soldat caché (celui dont on prend la place, par exemple) ne doit pas être dessiné : à revoir à chaque dessin
+  function cacher() { for (const [u, r] of suivis) { r.cache = !u.mesh.visible; masquer(u, r); } }
+
   // ------------------------------------------------------------ choix des personnes à animer
   const homme = (u) => u && u.body?.legL && u.body.upper && u.mesh?.parent && !u.isVehicle && !u.isDrone && !u._zm && !u._zTenueMesh && !u.pooled && !u.charred;
   // Soldat habillé par un autre mod (Droids, Droids+…) : le jeu ne met qu'une pièce par jambe ; s'il y en a d'autres, on lui laisse son apparence.
@@ -135,11 +144,14 @@ export default function setup(api) {
       if (vues.has(u) || !homme(u)) continue; vues.add(u);
       const r = suivis.get(u), c = estColon(u);
       if (habilleAilleurs(u)) { if (r) lacher(u, r, true); continue; }
+      if (c && window.__civilsRealistes?.actif) { if (r) lacher(u, r); continue; }   // colons dessinés par civils.js (modèles 3D)
       if (c ? u.dead || u.downed || !u.alive || u.body.robe : u.weapon === "unarmed" || u.body.armsBaked) continue;
-      if (!u.mesh.visible && !r) continue;
+      if (!u.mesh.visible && !r && vue1?.S.unit !== u) continue;
       v.copy(u.mesh.position).project(cam);
-      const marge = r ? 1.6 : 1.25; if (v.z > 1 || Math.abs(v.x) > marge || Math.abs(v.y) > marge) continue;
-      (c ? col : sol).push([(cam.isPerspectiveCamera ? u.mesh.position.distanceToSquared(cam.position) : v.x * v.x + v.y * v.y) * (r ? 0.75 : 1), u]);
+      const marge = r ? 1.6 : 1.25, hors = v.z > 1 || Math.abs(v.x) > marge || Math.abs(v.y) > marge, d2 = cam.isPerspectiveCamera ? u.mesh.position.distanceToSquared(cam.position) : v.x * v.x + v.y * v.y;
+      // à la première personne on se retourne d'un coup : les proches restent prêts, même dans le dos
+      const moi = vue1?.S.unit === u; if (hors && !moi && !(vue1 && d2 < 2000)) continue;
+      (c ? col : sol).push([moi ? 0 : d2 * (r ? 0.75 : 1) * (hors ? 4 : 1), u]);
     }
     const tri = (a, b) => a[0] - b[0];
     for (const [l, max, c] of [[sol, REGLAGES.soldats, false], [col, REGLAGES.colons, true]]) {
@@ -213,17 +225,19 @@ export default function setup(api) {
     if (r.image === image) return; r.image = image;
     const ech = u.mesh.scale.y || 1, G = r.G; avancer(G, u, dt, ech);
     const mort = u.dead || u.downed; r.mort = mort ? Math.min(1, r.mort + dt / 1.4) : 0;
-    const sol = u.dead || u.downed || Math.abs(u.mesh.rotation.x) > 0.35 ? 0 : Math.max(-0.7, Math.min(0.1, ((u.gy || 0) - u.mesh.position.y) / ech));
+    const sol = u.dead || u.downed || Math.abs(u.mesh.rotation.x) > 0.35 ? 0 : Math.max(-0.7, Math.min(0.1, ((u.gy || 0) + relief(u) - u.mesh.position.y) / ech));
     poserJambes(G, u, r.body, dt, tJeu || 0, sol, terrainSous(u, ech));
     if (!r.colon) poidsPort(u, r, dt, tJeu || 0);
     elan(G.dy, -G.lateral, G.torsion, G.penche, G.roulis, r.elan);
   }
 
+  const relief = (u) => (!vue1 || u.mounted || u.alt > 0.2 ? 0 : u === vue1.S.unit ? Math.max(0, Math.min(1, u.mesh.position.y - (u.gy || 0))) : bosse(u.pos.x, u.pos.z));
+
   // hauteur du terrain sous un point du repère du corps ; un écart brusque (marche, mur, toit) est ignoré
   function terrainSous(u, ech) {
-    const g = window.__game; if (!(g?.L?.relief || g?.layout?.relief) || typeof g.groundY !== "function") return null;
+    const g = window.__game, plus = relief(u) > 0; if (!(plus || g?.L?.relief || g?.layout?.relief) || typeof g.groundY !== "function") return null;
     const p = u.mesh.position, c = Math.cos(u.mesh.rotation.y) * ech, s = Math.sin(u.mesh.rotation.y) * ech;
-    return (x, z, base) => { const h = ((g.groundY(p.x + x * s - z * c, p.z + x * c + z * s) || 0) - p.y) / ech; return Math.abs(h - base) < 0.34 ? h : base; };
+    return (x, z, base) => { const X = p.x + x * s - z * c, Z = p.z + x * c + z * s, h = ((g.groundY(X, Z) || 0) + (plus ? bosse(X, Z) : 0) - p.y) / ech; return Math.abs(h - base) < 0.34 ? h : base; };
   }
   // outil tenu à deux mains (pioche) : positions des mains sur le manche, dans le repère du buste
   function manche(u, k) {
@@ -311,12 +325,15 @@ export default function setup(api) {
     const g = window.__game; if (!g?.scene || !camera) return false;
     const bras = trouverBras(g); if (!bras || !preparer(g, bras)) return false;
     if (!etat.actif) { if (suivis.size) { lacherTout(); return true; } return false; }
-    if (g.pr?.camera && camera !== g.pr.camera) { return suivis.size > 0; }
+    vue1 = premiere(); const principale = vue1 ? vue1.cam : g.pr?.camera;
+    if (principale && camera !== principale) { if (vue1) cacher(); return suivis.size > 0; }
+    // le jeu garde « hors écran » ce que l'ancienne vue ne montrait pas, et ne l'anime plus
+    if (vue1) for (const u of g.units || []) if (u._vOff && u.mesh && u.mesh.position.distanceToSquared(camera.position) < 6400) u._vOff = false;
     image++; const now = performance.now() / 1000; tReel = now;
     const t = typeof g.time === "number" ? g.time : now; dt = tJeu === null ? 0 : Math.max(0, Math.min(0.25, t - tJeu)); tJeu = t;
     if (now - (menage.t || 0) > 10) { menage.t = now; menage(); }
     if (now - (avant.t || 0) > 0.25) { avant.t = now; camera.updateMatrixWorld?.(); choisir(g, camera); }
-    for (const [u, r] of suivis) { r.cache = !u.mesh.visible; masquer(u, r); }
+    cacher();
     return true;
   }
   function apres() {

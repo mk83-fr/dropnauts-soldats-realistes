@@ -1,4 +1,4 @@
-# Soldats réalistes / Realistic Soldiers (mod Dropnauts) — v1.5.2
+# Soldats réalistes / Realistic Soldiers (mod Dropnauts) — v1.5.3
 
 Mouvements réalistes pour les **soldats, les Dropnauts et les colons**.
 
@@ -6,6 +6,9 @@ Mouvements réalistes pour les **soldats, les Dropnauts et les colons**.
 - **Soldats et Dropnauts** : corps articulé complet. Les mains tiennent la vraie arme du jeu (rechargement, grenade, pioche, caisse).
 - **Colons et civils** : ils gardent leurs vêtements, sacs et outils, avec des jambes articulées et des bras qui se balancent ; assis, à genoux et au travail, les pieds se posent au sol.
 - Le comportement (déplacements, tirs, collisions) reste celui du jeu.
+
+## 1.5.3
+- **Première personne** : les soldats et les colons bougent normalement dans la vue à la première personne (ils restaient figés), et on ne voit plus l'intérieur de la tête de son propre soldat. / **First person**: soldiers and colonists now move normally in first-person view (they were frozen), and you no longer see the inside of your own soldier's head.
 
 ## 1.5.2
 - Compatibilité avec les mods qui changent l'apparence des soldats (Droids, Droids+…) : ils gardent leur modèle, sans soldat humain par-dessus. / Compatible with mods that reskin units (Droids, Droids+…): no more human soldier drawn on top.
@@ -87,3 +90,9 @@ Ajoute `https://mk83-fr.github.io/dropnauts-soldats-realistes/mod.json` dans le 
 - Chaque rôle porte son équipement : sac de soins, outils du génie, radio à grande antenne, caisson à munitions.
 - L'arme est portée en travers de la poitrine au repos et en marche, et remonte pour viser.
 - Les pieds suivent la pente du terrain.
+
+## Civils et colons (1.6.0)
+
+Les civils et les colons proches de la caméra (les 30 plus proches, jusqu'à 40 m) sont dessinés avec de vrais personnages 3D animés : 28 variantes (12 hommes, 12 femmes, 4 enfants), assemblées à partir de plusieurs tenues (tête, haut, bas, chaussures) et recolorées, avec 6 couleurs de peau. Ils restent immobiles, marchent ou courent selon leur vitesse, et tombent quand ils meurent. Leur comportement reste celui du jeu.
+
+Modèles : « Ultimate Modular Men » et « Ultimate Modular Women » de [Quaternius](https://quaternius.com), licence CC0 (domaine public).

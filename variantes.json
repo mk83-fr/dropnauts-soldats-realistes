@@ -1,0 +1,727 @@
+{
+"H1 Étudiant": {
+"g": "Male",
+"peau": "8a5838",
+"cheveux": "141010",
+"tete": [
+"Casual_2"
+],
+"haut": [
+"Casual_Hoodie",
+{
+"Purple": "2f5a3a"
+}
+],
+"bas": [
+"Casual_2"
+],
+"pieds": [
+"Casual_Hoodie",
+{
+"Purple": "2f5a3a"
+}
+]
+},
+"H2 Touriste": {
+"g": "Male",
+"peau": "dca68b",
+"cheveux": "b8904a",
+"tete": [
+"Beach"
+],
+"haut": [
+"Beach",
+{
+"LightBrown": "3a7ab0"
+}
+],
+"bas": [
+"Beach",
+{
+"Red_Dark": "3a5a3a"
+}
+],
+"pieds": [
+"Beach"
+]
+},
+"H3 Cadre": {
+"g": "Male",
+"peau": "c68e6a",
+"cheveux": "6a6a6a",
+"tete": [
+"Casual_2"
+],
+"haut": [
+"Suit",
+{
+"Suit": "4a4f58",
+"Tie": "7a1c22"
+}
+],
+"bas": [
+"Suit",
+{
+"Suit": "4a4f58"
+}
+],
+"pieds": [
+"Suit"
+]
+},
+"H4 Serveur": {
+"g": "Male",
+"peau": "5a3826",
+"cheveux": "141010",
+"tete": [
+"Suit"
+],
+"haut": [
+"Suit",
+{
+"Suit": "141414",
+"Tie": "141414"
+}
+],
+"bas": [
+"Suit",
+{
+"Suit": "141414"
+}
+],
+"pieds": [
+"Suit"
+]
+},
+"H5 Mécanicien": {
+"g": "Male",
+"peau": "e9c2a6",
+"cheveux": "3a281c",
+"tete": [
+"Casual_Hoodie"
+],
+"haut": [
+"Farmer",
+{
+"LightBlue": "2a3a5a",
+"Brown": "6a6a6a",
+"Beige": "8a8a8a"
+}
+],
+"bas": [
+"Farmer",
+{
+"LightBlue": "2a3a5a"
+}
+],
+"pieds": [
+"Worker"
+]
+},
+"H6 Jardinier": {
+"g": "Male",
+"peau": "b07c55",
+"tete": [
+"Farmer",
+{
+"Beige": "c8a860",
+"Red": "2a5a2a"
+}
+],
+"haut": [
+"Casual_2",
+{
+"LightBrown": "6a8a4a"
+}
+],
+"bas": [
+"Worker",
+{
+"Brown": "4a5a3a",
+"Brown2": "3a4a2a"
+}
+],
+"pieds": [
+"Farmer"
+]
+},
+"H7 Joggeur": {
+"g": "Male",
+"peau": "5a3826",
+"cheveux": "141010",
+"tete": [
+"Beach"
+],
+"haut": [
+"Beach",
+{
+"LightBrown": "d04a2a"
+}
+],
+"bas": [
+"Beach",
+{
+"Red_Dark": "222226",
+"White": "d04a2a"
+}
+],
+"pieds": [
+"Casual_2",
+{
+"Red_Dark": "eeeeee"
+}
+]
+},
+"H8 Ouvrier": {
+"g": "Male",
+"peau": "8a5838",
+"tete": [
+"Worker",
+{
+"Worker_Yellow": "e8e8e8"
+}
+],
+"haut": [
+"Worker",
+{
+"Worker_Vest": "c8d820"
+}
+],
+"bas": [
+"Casual_2"
+],
+"pieds": [
+"Worker"
+]
+},
+"H9 Retraité": {
+"g": "Male",
+"peau": "e9c2a6",
+"cheveux": "d0d0cc",
+"tete": [
+"Casual_2"
+],
+"haut": [
+"Casual_Hoodie",
+{
+"Purple": "8a7558"
+}
+],
+"bas": [
+"Suit",
+{
+"Suit": "5a5a5c"
+}
+],
+"pieds": [
+"Suit",
+{
+"Black": "3a2a20"
+}
+]
+},
+"H10 Randonneur": {
+"g": "Male",
+"peau": "dca68b",
+"tete": [
+"Adventurer"
+],
+"haut": [
+"Adventurer",
+{
+"Green": "7a3a2a",
+"LightGreen": "9a5a3a"
+}
+],
+"bas": [
+"Adventurer"
+],
+"pieds": [
+"Adventurer"
+],
+"acc": [
+"Adventurer",
+{
+"LightGreen": "3a4a6a",
+"Green": "2a3a5a"
+},
+"Backpack"
+]
+},
+"H11 Livreur": {
+"g": "Male",
+"peau": "c68e6a",
+"cheveux": "241a14",
+"tete": [
+"Casual_Hoodie"
+],
+"haut": [
+"Casual_2",
+{
+"LightBrown": "d05a20"
+}
+],
+"bas": [
+"Worker",
+{
+"Brown": "2a2a2a",
+"Brown2": "1a1a1a"
+}
+],
+"pieds": [
+"Casual_Hoodie",
+{
+"Purple": "222222"
+}
+]
+},
+"H12 Rockeur": {
+"g": "Male",
+"peau": "dca68b",
+"tete": [
+"Punk",
+{
+"Red_Dark": "2a4ab0",
+"Red": "2a4ab0"
+}
+],
+"haut": [
+"Punk"
+],
+"bas": [
+"Casual_2"
+],
+"pieds": [
+"Punk"
+]
+},
+"F1 Étudiante": {
+"g": "Female",
+"peau": "8a5838",
+"tete": [
+"Casual",
+{
+"Hair_Blond": "1a1210",
+"Hair_Brown": "1a1210"
+}
+],
+"haut": [
+"Casual",
+{
+"White": "d84a7a"
+}
+],
+"bas": [
+"Casual",
+{
+"Orange": "2e3e58"
+}
+],
+"pieds": [
+"Casual"
+]
+},
+"F2 Robe rouge": {
+"g": "Female",
+"peau": "c68e6a",
+"tete": [
+"Formal",
+{
+"Red": "5a3018"
+}
+],
+"haut": [
+"Formal",
+{
+"LimeGreen": "9a1e22"
+}
+],
+"bas": [
+"Formal",
+{
+"LimeGreen": "9a1e22"
+}
+],
+"pieds": [
+"Formal",
+{
+"Red": "1a1a1a"
+}
+]
+},
+"F3 Robe d'été": {
+"g": "Female",
+"peau": "e9c2a6",
+"tete": [
+"Suit",
+{
+"Hair_Blond": "d0a050"
+}
+],
+"haut": [
+"Formal",
+{
+"LimeGreen": "3f7fa8",
+"Gold": "f0f0f0"
+}
+],
+"bas": [
+"Formal",
+{
+"LimeGreen": "3f7fa8"
+}
+],
+"pieds": [
+"Casual"
+]
+},
+"F4 Femme d'affaires": {
+"g": "Female",
+"peau": "5a3826",
+"tete": [
+"Formal",
+{
+"Red": "1a1212"
+}
+],
+"haut": [
+"Suit",
+{
+"Black": "3a3a48"
+}
+],
+"bas": [
+"Suit",
+{
+"Black": "3a3a48"
+}
+],
+"pieds": [
+"Suit"
+]
+},
+"F5 Infirmière": {
+"g": "Female",
+"peau": "b07c55",
+"tete": [
+"Casual",
+{
+"Hair_Blond": "5a3a20"
+}
+],
+"haut": [
+"Casual",
+{
+"White": "4aa0a8"
+}
+],
+"bas": [
+"Suit",
+{
+"Black": "4aa0a8"
+}
+],
+"pieds": [
+"Casual",
+{
+"Grey": "f0f0f0"
+}
+]
+},
+"F6 Ouvrière": {
+"g": "Female",
+"peau": "8a5838",
+"tete": [
+"Worker"
+],
+"haut": [
+"Worker"
+],
+"bas": [
+"Worker"
+],
+"pieds": [
+"Worker",
+{
+"Black": "5a3e26"
+}
+]
+},
+"F7 Punk": {
+"g": "Female",
+"peau": "e9c2a6",
+"tete": [
+"Punk",
+{
+"Pink": "2aa0a0"
+}
+],
+"haut": [
+"Punk",
+{
+"Pink": "2aa0a0"
+}
+],
+"bas": [
+"Punk"
+],
+"pieds": [
+"Punk"
+]
+},
+"F8 Randonneuse": {
+"g": "Female",
+"peau": "dca68b",
+"tete": [
+"Adventurer",
+{
+"Hair_Brown": "c8a060"
+}
+],
+"haut": [
+"Adventurer",
+{
+"Green": "3a4a7a",
+"LightGreen": "4a5a8a"
+}
+],
+"bas": [
+"Adventurer",
+{
+"LightGreen": "4a5a8a"
+}
+],
+"pieds": [
+"Adventurer"
+]
+},
+"F9 Grand-mère": {
+"g": "Female",
+"peau": "e9c2a6",
+"tete": [
+"Formal",
+{
+"Red": "d8d8d6"
+}
+],
+"haut": [
+"Suit",
+{
+"Black": "7a5a7a",
+"White": "f0e8e0"
+}
+],
+"bas": [
+"Formal",
+{
+"LimeGreen": "4a4448"
+}
+],
+"pieds": [
+"Suit",
+{
+"Black": "2a2220"
+}
+]
+},
+"F10 Serveuse": {
+"g": "Female",
+"peau": "c68e6a",
+"tete": [
+"Suit",
+{
+"Hair_Blond": "8a4a20"
+}
+],
+"haut": [
+"Suit",
+{
+"Black": "1a1a1a"
+}
+],
+"bas": [
+"Formal",
+{
+"LimeGreen": "1a1a1a"
+}
+],
+"pieds": [
+"Formal",
+{
+"Red": "1a1a1a"
+}
+]
+},
+"F11 Sportive": {
+"g": "Female",
+"peau": "5a3826",
+"tete": [
+"Casual",
+{
+"Hair_Blond": "1a1210"
+}
+],
+"haut": [
+"Punk",
+{
+"Pink": "d84a7a",
+"Black": "222226"
+}
+],
+"bas": [
+"Suit",
+{
+"Black": "1e1e26"
+}
+],
+"pieds": [
+"Casual",
+{
+"Grey": "f0f0f0"
+}
+]
+},
+"F12 Touriste": {
+"g": "Female",
+"peau": "e9c2a6",
+"tete": [
+"Suit",
+{
+"Hair_Blond": "b03020"
+}
+],
+"haut": [
+"Casual",
+{
+"White": "f0e060"
+}
+],
+"bas": [
+"Adventurer",
+{
+"Brown_02": "d8d0b8",
+"Brown2": "a89a80",
+"LightGreen": "d8d0b8"
+}
+],
+"pieds": [
+"Formal",
+{
+"Red": "a06a3a"
+}
+]
+},
+"E1 Garçon (8 ans)": {
+"g": "Male",
+"echelle": 0.64,
+"tete_k": 1.25,
+"peau": "dca68b",
+"cheveux": "6a4a2a",
+"tete": [
+"Casual_2"
+],
+"haut": [
+"Beach",
+{
+"LightBrown": "e0a020"
+}
+],
+"bas": [
+"Casual_Hoodie",
+{
+"LightBlue": "5a7a4a"
+}
+],
+"pieds": [
+"Casual_Hoodie",
+{
+"Purple": "2a6ad0"
+}
+]
+},
+"E2 Fille (7 ans)": {
+"g": "Female",
+"echelle": 0.6,
+"tete_k": 1.25,
+"peau": "c68e6a",
+"tete": [
+"Casual",
+{
+"Hair_Blond": "2a1a12"
+}
+],
+"haut": [
+"Formal",
+{
+"LimeGreen": "e86a9a"
+}
+],
+"bas": [
+"Formal",
+{
+"LimeGreen": "e86a9a"
+}
+],
+"pieds": [
+"Formal",
+{
+"Red": "d02a50"
+}
+]
+},
+"E3 Ado garçon": {
+"g": "Male",
+"echelle": 0.86,
+"tete_k": 1.08,
+"peau": "8a5838",
+"cheveux": "1a1210",
+"tete": [
+"Beach"
+],
+"haut": [
+"Casual_Hoodie",
+{
+"Purple": "3a6a4a"
+}
+],
+"bas": [
+"Casual_2"
+],
+"pieds": [
+"Casual_2",
+{
+"Red_Dark": "f0f0f0"
+}
+]
+},
+"E4 Ado fille": {
+"g": "Female",
+"echelle": 0.85,
+"tete_k": 1.08,
+"peau": "e9c2a6",
+"tete": [
+"Suit",
+{
+"Hair_Blond": "d0a050"
+}
+],
+"haut": [
+"Casual",
+{
+"White": "6a4ad0"
+}
+],
+"bas": [
+"Casual",
+{
+"Orange": "5a82b0"
+}
+],
+"pieds": [
+"Casual",
+{
+"Grey": "f4f4f0"
+}
+]
+}
+}
