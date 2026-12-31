@@ -72,7 +72,7 @@ export function installer(api, etat, acces, noter) {
   const enregistrer = () => { try { localStorage.setItem(CLE, JSON.stringify(etat.tenues)); } catch (_) {} etat.rhabiller(); };
   try {
     api.registerRecipe(KIND, recette());
-    api.patchTable({ table: "BUILDABLES", add: { [KIND]: { name: t("Vestiaire"), cost: 30, size: [5, 8], time: 12, hp: 220, nav: 1, max: 1, cat: "defence", prop: KIND, info: t("un seul par site ; cliquez dessus pour choisir l'uniforme et l'équipement de chaque type de soldat") } } });
+    api.patchTable({ table: "BUILDABLES", add: { [KIND]: { name: t("Vestiaire"), cost: 30, size: [5, 8], time: 12, hp: 220, nav: 1, max: 1, cat: "defence", dock: "defence", group: "positions", prop: KIND, info: t("un seul par site ; cliquez dessus pour choisir l'uniforme et l'équipement de chaque type de soldat") } } });
   } catch (err) { noter(err); }
 
   // ---------------------------------------------------------- aperçu 3D : rendu dans une image avec le moteur du jeu

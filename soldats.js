@@ -2,15 +2,17 @@
 // Soldats et Dropnauts : corps articulé complet. Colons et civils : leur corps, leurs vêtements et leurs outils restent
 // ceux du jeu, avec des jambes articulées (genoux, pieds) et une vraie démarche.
 // Le comportement (déplacements, tirs, collisions) reste celui du jeu.
-import { geometriesColon, squelette, poserHaut, PALETTE, DIM } from "./soldat.js?v=1.6.0";
-import { nouvelleDemarche, avancer, poserJambes, resoudre, doux, lerp } from "./demarche.js?v=1.6.0";
-import { UNIFORMES, fiche, idTenue, TAILLE, motif, paletteDe, tenueDe } from "./tenues.js?v=1.6.0";
-import { poidsPort, deplacement } from "./port.js?v=1.6.0";
-import { morceaux, fabriquer, estPeau, TEINTES, orienterMain, prise } from "./realiste.js?v=1.6.0";
-import { installer } from "./vestiaire.js?v=1.6.0";
-import { mat, mul, segment, elan, TOURNE } from "./membres.js?v=1.6.0";
+import { geometrie, geometriesColon, squelette, poserHaut, cadre, PALETTE, DIM } from "./soldat.js?v=1.8.0";
+import { nouvelleDemarche, avancer, poserJambes, resoudre, doux, lerp } from "./demarche.js?v=1.8.0";
+import { UNIFORMES, fiche, idTenue, TAILLE, motif, paletteDe, tenueDe } from "./tenues.js?v=1.8.0";
+import { poidsPort, deplacement, auDos } from "./port.js?v=1.8.0";
+import { morceaux, fabriquer, estPeau, TEINTES, orienterMain, prise } from "./realiste.js?v=1.8.0";
+import { installer } from "./vestiaire.js?v=1.8.0";
+import { suivreGeste, placer, meler, matBuste, versLocal, matOutil, APLAT, poignet, tenue, TJ, TJI } from "./gestes.js?v=1.8.0";
+import { OUTILS } from "./outils.js?v=1.8.0";
+import { mat, mul, segment, elan, TOURNE } from "./membres.js?v=1.8.0";
 
-const VERSION = "1.5.3";
+const VERSION = "1.8.0";
 // niveaux de détail : nombre de soldats au plus par niveau, et taille à l'écran (pixels par mètre) à partir de laquelle ils servent
 const REGLAGES = { niveaux: [{ max: 6, pixels: 95 }, { max: 18, pixels: 42 }, { max: 48, pixels: 0 }], soldats: 48, colons: 160, garde: 2.5 };
 const PALETTE_ENNEMI = { ...PALETTE, treillis: 0x4a4a44, treillisSombre: 0x37372f, gilet: 0x2e2e2a, poche: 0x3a3a34, casque: 0x34342e, sangle: 0x26241f, gants: 0x1f1e1b };
@@ -47,10 +49,10 @@ export default function setup(api) {
     bras.__soldats = true;
     const orig = bras.poseOne;
     bras.poseOne = function (u, n) {
+      if (window.__civilsRealistes?.dessine?.(u)) return;   // civil dessiné en 3D par civils.js : pas les bras du jeu
       const r = suivis.get(u);
       if (!r || r.body !== u.body) return orig.call(this, u, n);
-      try { calculer(u, r); } catch (err) { noter(err); return orig.call(this, u, n); }
-      mul(n, r.elan, r.haut);
+      try { calculer(u, r); if (r.geste?.P && !r.colon) situer(u, r); else mul(n, r.elan, r.haut); } catch (err) { noter(err); return orig.call(this, u, n); }
       const n0 = this.n; orig.call(this, u, r.haut);
       if (!r.colon) { this.n = n0; return; }              // nos bras remplacent ceux du jeu
       try { brasColon(this, u, r, n0); } catch (err) { noter(err); }
@@ -59,6 +61,7 @@ export default function setup(api) {
     if (armes?.poseOne && !armes.__soldats) {
       armes.__soldats = true; const oa = armes.poseOne;
       armes.poseOne = function (u, n, t) {
+        if (window.__civilsRealistes?.dessine?.(u)) return;
         const r = suivis.get(u);
         if (!r || r.body !== u.body) return oa.call(this, u, n, t);
         try { calculer(u, r); } catch (err) { noter(err); return oa.call(this, u, n, t); }
@@ -67,6 +70,10 @@ export default function setup(api) {
           oa.call(this, u, mul(n, r.elan, r.arme), t);
           for (const k of this.kinds.values()) { const x = avant.find((q) => q[0] === k); k.n = x ? x[1] : 0; k.nu = x ? x[2] : 0; }
           return;
+        }
+        if (r.geste?.P && !r.colon) {                          // les mains sont prises : l'arme passe dans le dos (ou sur la poitrine si le dos porte un blessé)
+          const P = r.geste.P; if (P.couche && r.geste.k > 0.5) return; situer(u, r); const q = auDos(u, r.geste.k, P.nom === "porteur", !r.tenue?.sac || r.tenue.sac === "aucun" ? 0 : r.tenue.sac === "medecin" ? -0.375 : -0.33, r.depl);
+          return oa.call(this, u, q ? mul(r.haut, q, r.arme2) : r.haut, t);
         }
         mul(n, r.elan, r.arme);                                // l'arme suit le buste
         const q = r.colon ? null : deplacement(u, r, r.depl); if (q) mul(r.arme, q, r.arme2);
@@ -227,7 +234,7 @@ export default function setup(api) {
     const mort = u.dead || u.downed; r.mort = mort ? Math.min(1, r.mort + dt / 1.4) : 0;
     const sol = u.dead || u.downed || Math.abs(u.mesh.rotation.x) > 0.35 ? 0 : Math.max(-0.7, Math.min(0.1, ((u.gy || 0) + relief(u) - u.mesh.position.y) / ech));
     poserJambes(G, u, r.body, dt, tJeu || 0, sol, terrainSous(u, ech));
-    if (!r.colon) poidsPort(u, r, dt, tJeu || 0);
+    if (!r.colon) { poidsPort(u, r, dt, tJeu || 0); suivreGeste(r, u, false, dt, tJeu || 0); }
     elan(G.dy, -G.lateral, G.torsion, G.penche, G.roulis, r.elan);
   }
 
@@ -271,6 +278,51 @@ export default function setup(api) {
     }
   }
 
+  // ------------------------------------------------------------ gestes (soins, blessé porté, tâches de la base)
+  // place et buste de la personne dans le monde (une fois par image) : r.monde = corps, r.haut = buste
+  const B1 = mat(), B2 = mat(), B3 = mat(), LOC = [0, 0, 0], F1 = { x: 0, y: 0, z: 0, kx: 0, ky: 0, kz: 0 };
+  function situer(u, r) {
+    if (r.imageMonde === image) return r.monde; r.imageMonde = image;
+    const z = u._bp && typeof u._bp === "object" && !u._bp.gone ? u._bp : null; let W, H;
+    if (z) { W = z.W[0]; H = z.W[3]; } else { u.body.upper.updateWorldMatrix(true, false); W = u.mesh.matrixWorld.elements; H = u.body.upper.matrixWorld.elements; }
+    calculer(u, r); mul(H, r.elan, r.haut); const g = r.geste; if (r.colon || !g?.P) return (r.monde = W);
+    const P = g.P, M = r.monde2 || (r.monde2 = mat()), N = r.buste || (r.buste = mat()); for (let i = 0; i < 16; i++) M[i] = W[i];
+    placer(u, g, M); if (P.marche) { P.h = r.G.haut; P.hx = 0; }
+    matBuste(P, N); mul(M, TJ, B1); mul(B1, N, B2); mul(B2, TJI, B3); meler(r.haut, B3, P.couche && u.carriedBy ? 1 : g.k, r.haut); poserPieds(r, P, P.couche && u.carriedBy ? 1 : g.k);
+    return (r.monde = M);
+  }
+  function poserPieds(r, P, k) {
+    if (P.marche) return; const N = r.buste;
+    for (let i = 0; i < 2; i++) {
+      const o = r.G.p[i], c = i ? -1 : 1, f = i ? P.fG : P.fD, kn = i ? P.kG : P.kD, a = 0.3 * P.to;
+      const hx = lerp(o.hx, P.hx + c * DIM.ecartHanche * Math.sin(a), k), hy = lerp(o.hy, P.h, k), hz = lerp(o.hz, P.hz + c * DIM.ecartHanche * Math.cos(a), k);
+      resoudre(DIM.cuisse, DIM.tibia, hx, hy, hz, lerp(o.x, f[0], k), lerp(o.y, f[1], k), lerp(o.z, f[2], k), kn ? kn[0] : 1, kn ? kn[1] : 0.05, kn ? kn[2] : c * 0.2, o);
+      o.hx = hx; o.hy = hy; o.hz = hz; o.tangage = lerp(o.tangage, f[3], k); o.lacet = lerp(o.lacet, c * f[4], k);
+    }
+  }
+  const croix = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const enLocal = (N, v) => [N[0] * v[0] + N[1] * v[1] + N[2] * v[2], N[4] * v[0] + N[5] * v[1] + N[6] * v[2], N[8] * v[0] + N[9] * v[1] + N[10] * v[2]];
+  const unite = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  // sens des mains : l'index le long du manche, ou la paume à plat sur le blessé
+  function mainsGeste(r, P) {
+    const N = r.buste, os = r.os; if (r.nomP !== P.nom) { r.nomP = P.nom; r.poignets = { D: {}, G: {} }; }
+    for (const s of ["D", "G"]) {
+      const pli = os._pli?.[s]; if (!pli) continue; const T = tenue(P, s === "D"), w = poignet(pli.e, pli.n, T.idx && enLocal(N, unite(T.idx)), T.doigts && unite(enLocal(N, T.doigts)), T.deux, r.poignets[s]);
+      const c = os["coude" + s], b = os["bras" + s]; cadre(os, c.quaternion, pli.e, croix(pli.e, w.mi)); c.quaternion.premultiply(b.quaternion.clone().invert());
+      const p = unite(croix(w.i, w.f)); orienterMain(os, s, w.f, s === "D" ? p : p.map((x) => -x));
+    }
+  }
+  function lotOutil(n) { const o = lots.outils || (lots.outils = { __proto__: null }); return n in o ? o[n] : (o[n] = lot("outil:" + n, geometrie(C, OUTILS[n]()), 12, false)); }
+  function outilsGeste(r, P, W, m) {
+    const N = r.buste, liste = [[P.outil, P.prise], [P.outil2, P.prise2]]; if (P.trousse) liste.push(["trousse", { p: P.trousse, d: [0, -1, 0] }]);
+    mul(W, TJ, B1);
+    for (const [n, pr] of liste) {
+      if (!n || !pr) continue; let p = pr.p; const i = pr.libre ? -1 : p === P.D ? 0 : p === P.G ? 1 : -1;
+      if (i >= 0) { const c = m[i], e = r.os["epaule" + (i ? "G" : "D")].position, l = Math.hypot(c[0] - e.x, c[1] - e.y, c[2] - e.z) || 1, q = Math.min(1, 0.598 / l), a = e.x + (c[0] - e.x) * q, b = e.y + (c[1] - e.y) * q, z = e.z + (c[2] - e.z) * q; p = [N[0] * a + N[4] * b + N[8] * z + N[12], N[1] * a + N[5] * b + N[9] * z + N[13], N[2] * a + N[6] * b + N[10] * z + N[14]]; }
+      matOutil(p, pr.d, B2); ecrire(lotOutil(n), mul(B1, B2, B3), null);
+    }
+  }
+
   // ------------------------------------------------------------ dessin d'une personne
   const M2 = mat(), M3 = mat();
   // les colons vont dans leurs lots ; pour un soldat (L nul) on garde les matrices de ses membres
@@ -291,7 +343,7 @@ export default function setup(api) {
     if (!u.mesh.parent || r.cache || (z && u._vOff)) return;
     let W, H;
     if (z) { W = z.W[0]; H = z.W[3]; } else { u.body.upper.updateWorldMatrix(true, false); W = u.mesh.matrixWorld.elements; H = u.body.upper.matrixWorld.elements; }
-    calculer(u, r); mul(H, r.elan, r.haut); accessoires(r);
+    W = situer(u, r); accessoires(r); const geste = r.colon ? null : r.geste?.P ? r.geste : null, gk = geste ? (geste.P.couche && u.carriedBy ? 1 : geste.k) : 0;
     if (r.colon) {
       jambes(u, r, W, lotsColon(), r.couleurs || BLANC);
       if (z) z.P.leaves.forEach((k, i) => {         // le buste dessiné par le jeu suit la démarche
@@ -309,11 +361,13 @@ export default function setup(api) {
       if (q && !h) { const a = x, b = y, c = zz; x = q[0] * a + q[4] * b + q[8] * c + q[12]; y = q[1] * a + q[5] * b + q[9] * c + q[13]; zz = q[2] * a + q[6] * b + q[10] * c + q[14]; }
       m[i][0] = zz; m[i][1] = y; m[i][2] = -x;
     }
+    if (geste) for (let i = 0; i < 2; i++) { versLocal(r.buste, i ? geste.P.G : geste.P.D, LOC); for (let j = 0; j < 3; j++) m[i][j] = lerp(m[i][j], LOC[j], gk); }
     // l'arme donne la position des poignets et le sens des mains
     let T = null;
-    if (arme) { const v = (k) => { let x = arme[k], y = arme[k + 1], z = arme[k + 2]; if (q) { const a = x, b = y, c = z; x = q[0] * a + q[4] * b + q[8] * c; y = q[1] * a + q[5] * b + q[9] * c; z = q[2] * a + q[6] * b + q[10] * c; } return [z, y, -x]; }; T = prise(m[1], m[0], v(0), v(4)); m[1] = T.G.poignet; m[0] = T.D.poignet; }
+    if (arme && !geste) { const v = (k) => { let x = arme[k], y = arme[k + 1], z = arme[k + 2]; if (q) { const a = x, b = y, c = z; x = q[0] * a + q[4] * b + q[8] * c; y = q[1] * a + q[5] * b + q[9] * c; z = q[2] * a + q[6] * b + q[10] * c; } return [z, y, -x]; }; T = prise(m[1], m[0], v(0), v(4)); m[1] = T.G.poignet; m[0] = T.D.poignet; }
     const calme = (u.anim?.idle || 0) * (1 - (u.anim?.aim || 0));
-    poserHaut(r.os, m, { chute: r.mort, coteChute: (u.id || 0) & 1 ? 1 : -1, regard: -r.G.torsion * 0.8 + calme * 0.45 * Math.sin((tJeu || 0) * 0.35 + r.G.graine) * doux(Math.sin((tJeu || 0) * 0.23 + r.G.graine * 2) * 2), hoche: -r.G.penche * 0.6, avantBras: arme ? 0.25 : 0 });
+    poserHaut(r.os, m, { chute: geste?.P.couche ? r.mort * (1 - gk) : r.mort, coteChute: (u.id || 0) & 1 ? 1 : -1, regard: -r.G.torsion * 0.8 + calme * 0.45 * Math.sin((tJeu || 0) * 0.35 + r.G.graine) * doux(Math.sin((tJeu || 0) * 0.23 + r.G.graine * 2) * 2), hoche: -r.G.penche * 0.6, charniere: !!geste && gk > 0.5, poids: (gk - 0.5) * 2, pole: geste && gk > 0.5 ? [geste.P.cD || geste.P.kd, geste.P.cG || (geste.P.kd && [geste.P.kd[0], geste.P.kd[1], -geste.P.kd[2]])].map((v) => v && enLocal(r.buste, v)) : null, avantBras: geste ? 0.33 : arme ? 0.25 : 0 });
+    if (geste) { const P = geste.P, a = r.os.tete.rotation; a.set(0, lerp(a.y, P.ty, gk), lerp(a.z, -P.th, gk)); if (gk > 0.5) { mainsGeste(r, P); outilsGeste(r, P, W, m); } }
     if (T) { orienterMain(r.os, "G", T.G.doigts, T.G.paume); orienterMain(r.os, "D", T.D.doigts, T.D.paume); }
     mul(r.haut, TOURNE, M3); r.os.racine.matrix.fromArray(M3); r.os.racine.updateMatrixWorld(true);
     const f = famille(r); for (const [k, g, peau] of r.equipement) ecrire(lotSoldat(f, r.lod, k), g, peau ? r.teinte : null);

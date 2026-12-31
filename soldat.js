@@ -98,22 +98,35 @@ export function squelette(C) {
 
 const smooth = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t;
 // Haut du corps : mains = [[x,y,z] droite, [x,y,z] gauche] dans le repère de la poitrine
+// quaternion d'un segment de bras : il pend selon -y au repos, charnière du coude selon z
+export function cadre(os, q, d, n) {
+  const V = os.brasD.position.constructor, M = os.racine.matrix.constructor, t = os._cad || (os._cad = { x: new V(), y: new V(), z: new V(), m: new M() });
+  t.y.set(-d[0], -d[1], -d[2]).normalize(); t.z.set(n[0], n[1], n[2]); t.z.addScaledVector(t.y, -t.z.dot(t.y)).normalize(); t.x.crossVectors(t.y, t.z); return q.setFromRotationMatrix(t.m.makeBasis(t.x, t.y, t.z));
+}
 export function poserHaut(os, mains, e) {
   const D = DIM, V = os.brasD.position.constructor, va = os._va || (os._va = new V(0, -1, 0)), t1 = os._t1 || (os._t1 = new V()), t2 = os._t2 || (os._t2 = new V());
   os.poitrine.rotation.set(0, 0, 0);
   os.tete.rotation.set(0, e.regard || 0, e.hoche || 0);
   for (let i = 0; i < 2; i++) {
     const s = i ? "G" : "D", cote = i ? -1 : 1, c = mains[i], ep = os["epaule" + s].position;
+    ep.y = D.epaule; ep.z = cote * D.ecartEpaule;
+    if (e.charniere) { const v = c[1] - ep.y, l = Math.hypot(c[0], v, c[2] - ep.z) || 1, b = (e.poids ?? 1) * Math.max(0, Math.min(1, 0.5 - 0.8 * v / l)); ep.y -= 0.04 * b; ep.z -= cote * 0.018 * b; }   // bras pendant : l'épaule retombe
     const dx = c[0] - ep.x, dy = c[1] - ep.y, dz = c[2] - ep.z, l1 = D.bras, l2 = e.avantBras || D.avantBras + 0.03;
     let d = Math.hypot(dx, dy, dz) || 1e-5; const u = [dx / d, dy / d, dz / d]; d = Math.min(l1 + l2 - 1e-3, Math.max(0.1, d));
     const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
-    let p = [-0.45, -1, cote * 0.75]; const pu = p[0] * u[0] + p[1] * u[1] + p[2] * u[2];
-    p = [p[0] - pu * u[0], p[1] - pu * u[1], p[2] - pu * u[2]]; const pn = Math.hypot(...p) || 1; p = p.map((x) => x / pn);
+    let p = e.pole?.[i] || [-0.45, -1, cote * 0.75]; const pu = p[0] * u[0] + p[1] * u[1] + p[2] * u[2];
+    p = [p[0] - pu * u[0], p[1] - pu * u[1], p[2] - pu * u[2]]; let pn = Math.hypot(...p) || 1; p = p.map((x) => x / pn);
+    if (e.charniere) { const q = os._cote || (os._cote = {}), a = q[s]; if (a) { const w = a[0] * u[0] + a[1] * u[1] + a[2] * u[2], b = a.map((x, k) => x - w * u[k]), m = Math.hypot(...b); if (m > 0.14) { p = p.map((x, k) => x * 0.28 + b[k] / m * 0.72); pn = Math.hypot(...p) || 1; p = p.map((x) => x / pn); } } q[s] = p; } else if (os._cote) os._cote = null;
     const E = [a * u[0] + h * p[0], a * u[1] + h * p[1], a * u[2] + h * p[2]], bras = os["bras" + s], coude = os["coude" + s];
-    bras.quaternion.setFromUnitVectors(va, t1.set(E[0] / l1, E[1] / l1, E[2] / l1));
     const H = [u[0] * d - E[0], u[1] * d - E[1], u[2] * d - E[2]], hn = Math.hypot(...H) || 1;
+    if (e.charniere) {                                                 // gestes : le coude est une vraie charnière
+      const n = [p[1] * u[2] - p[2] * u[1], p[2] * u[0] - p[0] * u[2], p[0] * u[1] - p[1] * u[0]], q = os._pli || (os._pli = {}); q[s] = { e: H.map((x) => x / hn), n };
+      cadre(os, bras.quaternion, E.map((x) => x / l1), n); cadre(os, coude.quaternion, q[s].e, n); coude.quaternion.premultiply(bras.quaternion.clone().invert());
+    } else {
+    bras.quaternion.setFromUnitVectors(va, t1.set(E[0] / l1, E[1] / l1, E[2] / l1));
     t2.set(H[0] / hn, H[1] / hn, H[2] / hn).applyQuaternion(bras.quaternion.clone().invert());
     coude.quaternion.setFromUnitVectors(va, t2);
+    }
     os["main" + s].rotation.set(0, i ? -1.2 : 1.2, 0);                 // paume vers le corps
   }
   // touché / chute : choc, puis buste, tête et bras inertes

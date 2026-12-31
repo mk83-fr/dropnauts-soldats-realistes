@@ -3,11 +3,14 @@
 // (modèles « Ultimate Modular Men / Women » de Quaternius, CC0), mélangés et recolorés en 28 variantes.
 // Le comportement des civils (déplacements, fuite, travail) reste celui du jeu ; seul le dessin change.
 
-const REGLAGES = { distance: 40, maximum: 30, intervalle: 0.35, echelleAdulte: 0.95 };
+import { suivreGeste, placer, lacetMat } from "./gestes.js?v=1.8.0";
+import { nouveauPantin, appliquer, ranger, restaurer } from "./civgestes.js?v=1.8.0";
+
+const REGLAGES = { distance: 140, maximum: 40, pleins: 14, intervalle: 0.35, echelleAdulte: 0.95 };
 
 export default function setupCivils(baseUrl, test = null) {
   const etat = window.__civilsRealistes = { actif: true, actifs: 0, erreurs: [], pret: false, variantes: 0 };
-  const err = (e) => { if (etat.erreurs.length < 30) etat.erreurs.push(String(e?.stack || e?.message || e)); };
+  const err = (e) => { const t = String(e?.stack || e?.message || e); if (etat.erreurs.length < 30) { etat.erreurs.push(t); console.warn("[civils] erreur :", t.slice(0, 400)); } };
   let K = null;               // classes Three.js du jeu + chargeur GLB
   let VAR = null, ADULTES = [], ENFANTS = [];
   const GLB = new Map();      // "Male/Suit" -> gltf
@@ -28,14 +31,17 @@ export default function setupCivils(baseUrl, test = null) {
     }
     const [mG, mT] = await Promise.all([import(urlGltf), import(urlThree)]);
     const vals = Object.values(mT).filter((v) => typeof v === "function" && v.prototype);
-    const AnimationMixer = vals.find((v) => "clipAction" in v.prototype && "stopAllAction" in v.prototype);
+    let AnimationMixer = vals.find((v) => "clipAction" in v.prototype && "stopAllAction" in v.prototype);
     const LoopOnce = 2200;
+    // le jeu n'exporte pas le mélangeur d'animations de Three.js : on charge le nôtre (Three.js r160, licence MIT)
+    const P = await import(baseUrl + "melangeur.js"); if (!AnimationMixer) AnimationMixer = P.AnimationMixer;
     if (!mG.GLTFLoader || !AnimationMixer) throw new Error("classes Three.js introuvables");
-    K = { loader: new mG.GLTFLoader(), AnimationMixer, LoopOnce };
+    K = { loader: new mG.GLTFLoader(), AnimationMixer, LoopOnce, P };
     VAR = await (await fetch(baseUrl + "variantes.json")).json();
     for (const [nom, v] of Object.entries(VAR)) (v.echelle ? ENFANTS : ADULTES).push(nom);
     etat.variantes = ADULTES.length + ENFANTS.length;
     etat.pret = true;
+    console.warn("[civils] prêt : " + etat.variantes + " variantes");
   }
   const charger = (g, n) => {
     const k = g + "/" + n;
@@ -84,18 +90,20 @@ export default function setupCivils(baseUrl, test = null) {
   // ---- 3. choix des civils à remplacer
   const civil = (u) => u && (u.civilian || u.colonist || u.role === "civilian" || u.role === "colonist") && !u.isVehicle && !u.mounted && !u.boarded && u.mesh;
   const hash = (s) => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+  const diag = { min: 0, vus: 0 };
   function choisir(g) {
     if (!cam) return;
-    cam.updateMatrixWorld?.(); const cp = cam.position, liste = [];
+    cam.updateMatrixWorld?.(); const cp = new cam.position.constructor().setFromMatrixPosition(cam.matrixWorld), liste = []; diag.min = 1e9; diag.vus = 0;
     for (const u of [...(g.units || []), ...(g.corpses || [])]) {
       if (!civil(u) || !u.mesh.parent) continue;
-      const d = u.mesh.position.distanceTo(cp); if (d > REGLAGES.distance * 2.2) continue;
-      const v = u.mesh.position.clone().project(cam);
-      if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) continue;
-      liste.push([d, u]);
+      const wp = new cp.constructor().setFromMatrixPosition(u.mesh.matrixWorld); const d = wp.distanceTo(cp); diag.min = Math.min(diag.min, d); if (!cam.isOrthographicCamera && d > REGLAGES.distance * 2.2) continue;
+      const v = wp.clone().project(cam);
+      if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) continue; diag.vus++;
+      liste.push([cam.isOrthographicCamera ? Math.hypot(v.x, v.y) : d, u]);
     }
     liste.sort((a, b) => a[0] - b[0]);
     const voulus = new Set(liste.slice(0, REGLAGES.maximum).map((x) => x[1]));
+    liste.slice(0, REGLAGES.maximum).forEach(([, u], i) => { const r = rigs.get(u); if (r) r.rang = i; });
     for (const [u, r] of rigs) if (!voulus.has(u) && !r.enCours) retirer(u, r);
     for (const u of voulus) if (!rigs.has(u)) installer(u);
     etat.actifs = rigs.size;
@@ -122,8 +130,31 @@ export default function setupCivils(baseUrl, test = null) {
       r.pret = true;
     }).catch((e) => { err(e); r.enCours = false; rigs.delete(u); });
   }
+  // lampe tenue à la main droite quand le jeu allume la torche du civil (la nuit, dans le noir)
+  let LAMPE = null;
+  function lampe() {
+    if (LAMPE) return LAMPE.clone();
+    const { Mesh, Group, BoxGeometry, CylinderGeometry, MeshStandardMaterial } = K.P;
+    const metal = new MeshStandardMaterial({ color: 0x2b2b2b, metalness: 0.6, roughness: 0.5 });
+    const verre = new MeshStandardMaterial({ color: 0xffd98a, emissive: 0xffc25a, emissiveIntensity: 2.2, roughness: 0.3 });
+    const g = new Group();
+    const corps = new Mesh(new CylinderGeometry(0.045, 0.05, 0.11, 10), verre); corps.position.y = -0.09;
+    const haut = new Mesh(new CylinderGeometry(0.02, 0.055, 0.04, 10), metal); haut.position.y = -0.025;
+    const bas = new Mesh(new CylinderGeometry(0.055, 0.055, 0.02, 10), metal); bas.position.y = -0.15;
+    const anse = new Mesh(new BoxGeometry(0.012, 0.05, 0.012), metal); anse.position.y = 0.005;
+    g.add(corps, haut, bas, anse);
+    LAMPE = g; return g.clone();
+  }
+  function majLampe(u, r) {
+    const on = !!(u.torchOn || u._torch);
+    if (on && !r.lampe) { let m = null; r.root.traverse((o) => { if (!m && o.isBone && /^Wrist\.?_?R$/i.test(o.name)) m = o; }); if (m) { r.root.updateMatrixWorld(true); const v = new r.root.position.constructor(), w = v.clone(); m.getWorldScale(v); r.root.getWorldScale(w); const bs = v.x / w.x || 1; r.lampe = lampe(); r.lampe.scale.setScalar(1.3 / bs); r.lampe.rotation.x = Math.PI; r.lampe.position.set(0, 0.07 / bs, 0); m.add(r.lampe); } }
+    if (r.lampe) r.lampe.visible = on;
+  }
   function cacherJeu(u, cacher) { u.mesh.traverse((o) => { if (o.isMesh || o.isInstancedMesh) { if (cacher) { if (o.visible) { o.visible = false; (o.userData.__civCache ||= true); } } else if (o.userData.__civCache) { o.visible = true; delete o.userData.__civCache; } } }); }
   function retirer(u, r) { try { cacherJeu(u, false); r.holder?.parent?.remove(r.holder); r.mix?.stopAllAction(); } catch (_) {} rigs.delete(u); }
+
+  let CL = null;
+  const classes = (r) => { if (!CL) { let m = null; r.root.traverse((o) => { if (!m && o.isSkinnedMesh) m = o; }); const g = m.geometry; CL = { geo: g.constructor, att: g.index.constructor, mesh: K.P.Mesh, mat: null }; } return CL; };
 
   // ---- 4. animation : marche / course selon la vitesse réelle, chute à la mort
   function jouer(r, nom, fondu = 0.25) {
@@ -135,28 +166,40 @@ export default function setupCivils(baseUrl, test = null) {
     if (!r.pret) return;
     const p = u.mesh.position;
     if (!u.mesh.parent) { retirer(u, r); return; }
-    cacherJeu(u, true);
+    const t = typeof window.__game?.time === "number" ? window.__game.time : performance.now() / 1000;
+    const geste = suivreGeste(r, u, true, dt, t);
+    r.tc = (r.tc || 0) - dt; if (r.tc <= 0) { r.tc = 0.5; cacherJeu(u, true); majLampe(u, r); }
     const v = Math.hypot(p.x - r.px, p.z - r.pz) / Math.max(1e-3, dt); r.px = p.x; r.pz = p.z;
     r.vit += (Math.min(9, v) - r.vit) * Math.min(1, dt * 5);
-    const mort = u.dead || u._dead || u.downed || u._downed || u.alive === false;
-    if (mort) jouer(r, "death", 0.15);
+    const mort = !u.carriedBy && (u.dead || u._dead || (u.alive === false && !u.downed && !u._downed)), couche = !mort && (u.downed || u._downed || u.carriedBy);
+    if (mort) jouer(r, "death", 0.15); else if (couche) jouer(r, "idle", 0.1);
     else if (r.vit > 2.6 && r.actions.run) { jouer(r, "run"); r.actions.run.timeScale = Math.min(1.5, r.vit / 4.2); }
     else if (r.vit > 0.25) { jouer(r, "walk"); r.actions.walk.timeScale = Math.max(0.6, Math.min(1.6, r.vit / 1.5)); }
     else jouer(r, "idle", 0.4);
-    r.mix.update(dt);
+    const plein = (r.rang ?? 0) < REGLAGES.pleins || r.k === 2;   // les plus loin : une image sur trois
+    r.acc = (r.acc || 0) + dt; r.k = ((r.k || 0) + 1) % 3;
+    if (plein || !geste) restaurer(r.pantin);
+    if ((r.rang ?? 0) < REGLAGES.pleins || r.k === 0) { r.mix.update(r.acc); r.acc = 0; }
+    // geste de l'action en cours (métier, soins, repas…), par-dessus l'animation de base
+    if (geste && plein) { try { r.pantin ||= nouveauPantin(r, K); appliquer(r, r.pantin, geste, classes(r)); } catch (e) { err(e); r.geste.P = null; } } else if (!geste) ranger(r.pantin);
     if (r.root.userData.tete) { const [hb, k] = r.root.userData.tete; hb.scale.setScalar(k); }
     let vu = true; for (let o = u.mesh; o; o = o.parent) if (!o.visible && !o.userData.__civCache) { vu = false; break; }
     if (r.holder.parent !== scene) scene.add(r.holder);
     r.holder.visible = vu;
-    u.mesh.updateWorldMatrix(true, false); r.holder.matrix.copy(u.mesh.matrixWorld); r.holder.updateMatrixWorld(true);
+    u.mesh.updateWorldMatrix(true, false); r.holder.matrix.copy(u.mesh.matrixWorld);
+    // la chute est dans l'animation : sans cela, le corps déjà couché par le jeu se retrouvait debout, bras écartés
+    if (mort) lacetMat(u.mesh.rotation.y, u.mesh.scale.y || 1, p.x, p.y - 0.12 * Math.min(1, Math.abs(u.mesh.rotation.x) / 1.5), p.z, r.holder.matrix.elements);
+    if (geste?.P) placer(u, geste, r.holder.matrix.elements); r.holder.updateMatrixWorld(true);
   }
 
   // ---- 5. branchement : avant chaque rendu de la scène du jeu
   function maj(camera) {
     const g = window.__game; if (!g || !g.scene) return;
+    etat.images = (etat.images || 0) + 1;
     cam = camera || cam; scene = g.scene;
     if (!etat.pret) { if (!maj.lance) { maj.lance = true; preparer().catch((e) => { err(e); maj.lance = false; }); } return; }
-    const now = performance.now(), dt = Math.min(0.1, (now - (dernier || now)) / 1000); dernier = now;
+    const now = performance.now(); if (dernier && now - dernier < 4) return;
+    const dt = Math.min(0.1, (now - (dernier || now)) / 1000); dernier = now;
     maj.t = (maj.t || 0) + dt; if (maj.t > REGLAGES.intervalle) { maj.t = 0; choisir(g); }
     for (const [u, r] of rigs) { try { animer(u, r, dt); } catch (e) { err(e); retirer(u, r); } }
   }
@@ -172,7 +215,19 @@ export default function setupCivils(baseUrl, test = null) {
     g.scene.__civilsBranche = true;
   };
   const surveiller = () => { const g = window.__game; if (g?.scene && !g.scene.__civilsBranche) { for (const [u, r] of [...rigs]) retirer(u, r); brancher(); } setTimeout(surveiller, 3000); };
+  // ---- 6. bilan dans le journal du jeu (dropnauts.log), et secours si le rendu ne passe pas par onBeforeRender
+  let images0 = 0, secours = false;
+  const bilan = (n) => {
+    const g = window.__game, us = g?.units || [];
+    const civ = us.filter((u) => u && (u.civilian || u.colonist)), avecMesh = civ.filter((u) => u.mesh?.parent);
+    console.warn(`[civils] bilan : prêt=${etat.pret} images=${etat.images || 0} secours=${secours} unités=${us.length} civils=${civ.length} (dessinés ${avecMesh.length}) personnages=${rigs.size} prêts=${[...rigs.values()].filter((r) => r.pret).length} caméra=${cam?.type || !!cam} plusProche=${Math.round(diag.min)} visibles=${diag.vus} erreurs=${etat.erreurs.length}`);
+    if (!secours && (etat.images || 0) === images0 && g?.scene) { secours = true; const boucle = () => { try { maj(g.camera || g.cam || cam); } catch (e) { err(e); } requestAnimationFrame(boucle); }; requestAnimationFrame(boucle); }
+    images0 = etat.images || 0;
+    if (n < 12) setTimeout(() => bilan(n + 1), 5000);
+  };
+  setTimeout(() => bilan(0), 4000);
   brancher(); surveiller();
+  etat.dessine = (u) => !!rigs.get(u)?.pret;
   etat.retirerTout = () => { for (const [u, r] of [...rigs]) retirer(u, r); };
   return etat;
 }

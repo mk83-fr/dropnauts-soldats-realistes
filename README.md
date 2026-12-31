@@ -1,4 +1,4 @@
-# Soldats réalistes / Realistic Soldiers (mod Dropnauts) — v1.5.3
+# Soldats réalistes / Realistic Soldiers (mod Dropnauts) — v1.8.0
 
 Mouvements réalistes pour les **soldats, les Dropnauts et les colons**.
 
@@ -96,3 +96,14 @@ Ajoute `https://mk83-fr.github.io/dropnauts-soldats-realistes/mod.json` dans le 
 Les civils et les colons proches de la caméra (les 30 plus proches, jusqu'à 40 m) sont dessinés avec de vrais personnages 3D animés : 28 variantes (12 hommes, 12 femmes, 4 enfants), assemblées à partir de plusieurs tenues (tête, haut, bas, chaussures) et recolorées, avec 6 couleurs de peau. Ils restent immobiles, marchent ou courent selon leur vitesse, et tombent quand ils meurent. Leur comportement reste celui du jeu.
 
 Modèles : « Ultimate Modular Men » et « Ultimate Modular Women » de [Quaternius](https://quaternius.com), licence CC0 (domaine public).
+
+## Gestes réalistes (1.7.0)
+
+- Colons et civils : chaque action du jeu a son geste (couper du bois, bêcher, scier, balayer, jardiner, manger, prier, discuter, jouer au ballon…), avec l'outil en main.
+- Soldats : pansement, attelle, pression sur la plaie, massage cardiaque ; blessé porté sur les épaules ou traîné à couvert ; l'arme passe dans le dos. Tâches de la base : balayer, réparer, fumer, manger, discuter.
+- Correction : un civil tué restait debout, bras écartés ; il est maintenant couché au sol.
+
+## Vrais mouvements humains (1.8.0)
+
+18 actions jouent des mouvements enregistrés sur des acteurs, posés sur le squelette articulé des personnages : couper du bois, scier, pelleter, bêcher, balayer, jardiner, réparer, manger, fumer, discuter, se réchauffer…
+Source : CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu, base créée avec un financement NSF EIA-0196217), conversion BVH de Bruce Hahne (cgspeed.com). Usage libre.
